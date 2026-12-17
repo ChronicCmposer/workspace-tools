@@ -1,0 +1,16 @@
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "zlib-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+alias(
+    name = "zlib",
+    actual = "@zlib//:zlib",
+    visibility = ["//visibility:public"],
+)
+

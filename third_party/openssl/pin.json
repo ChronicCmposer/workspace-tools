@@ -1,0 +1,10 @@
+{
+  "name": "openssl",
+  "version": "3.5.1",
+  "upstream": "https://www.openssl.org/source/openssl-3.5.1.tar.gz",
+  "sha256": "529043b15cffa5f36077a4d0af83f3de399807181d607441d734196d889b641f",
+  "owner_repo": "openssl/openssl",
+  "asset": "openssl-3.5.1.tar.gz",
+  "source_only": true,
+  "strip_prefix": "openssl-3.5.1"
+}

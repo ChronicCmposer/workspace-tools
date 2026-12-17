@@ -1,0 +1,73 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+load(":git_copts.bzl", "GIT_COMMON_COPTS")
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+filegroup(
+    name = "overlay",
+    srcs = glob(["overlay/**"]),
+)
+
+exports_files(
+    [
+        "git-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    [
+        "git_copts.bzl",
+        "provenance/provenance.c",
+        "provenance/provenance.h",
+        "provenance/provenance_test.c",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "git",
+    actual = "@git//:git",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "hook_samples",
+    actual = "@git//:hook_samples",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "template_data",
+    actual = "@git//:template_data",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "git-remote-http",
+    actual = "@git//:git-remote-http",
+    visibility = ["//visibility:public"],
+)
+
+cc_library(
+    name = "git_bridge",
+    srcs = ["git_bridge.c"],
+    hdrs = ["git_bridge.h"],
+    copts = GIT_COMMON_COPTS,
+    includes = ["."],
+    linkstatic = True,
+    deps = ["@git//:git_lib"],
+    visibility = ["//visibility:public"],
+)
+
+cc_binary(
+    name = "provenance_fake_ssh",
+    srcs = ["provenance/fake_ssh.c"],
+    linkstatic = True,
+    linkopts = ["-static"],
+    visibility = [
+        "//core:__pkg__",
+        "//third_party:__pkg__",
+    ],
+)

@@ -1,0 +1,22 @@
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "curl-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+filegroup(
+    name = "overlay",
+    srcs = glob(["overlay/**"]),
+    visibility = ["//third_party:__pkg__"],
+)
+
+alias(
+    name = "curl",
+    actual = "@curl//:curl",
+    visibility = ["//visibility:public"],
+)
+

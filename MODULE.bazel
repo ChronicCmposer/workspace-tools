@@ -1,0 +1,37 @@
+module(
+    name = "workspace-tools",
+    version = "0.1.0",
+)
+
+bazel_dep(name = "platforms", version = "1.1.0")
+bazel_dep(name = "rules_cc", version = "0.2.28")
+bazel_dep(name = "rules_rs", version = "0.2.5")
+bazel_dep(name = "hermetic_cc_toolchain", version = "4.3.0")
+
+toolchains = use_extension("@hermetic_cc_toolchain//toolchain:ext.bzl", "toolchains")
+use_repo(toolchains, "zig_sdk")
+
+git = use_extension("//third_party/git:git-module-extension.bzl", "git")
+git.archive(name = "git")
+use_repo(git, "git")
+
+zlib = use_extension("//third_party/zlib:zlib-module-extension.bzl", "zlib")
+zlib.archive(name = "zlib")
+use_repo(zlib, "zlib")
+
+openssl = use_extension("//third_party/openssl:openssl-module-extension.bzl", "openssl")
+openssl.archive(name = "openssl")
+use_repo(openssl, "openssl")
+
+curl = use_extension("//third_party/curl:curl-module-extension.bzl", "curl")
+curl.archive(name = "curl")
+use_repo(curl, "curl")
+
+expat = use_extension("//third_party/expat:expat-module-extension.bzl", "expat")
+expat.archive(name = "expat")
+use_repo(expat, "expat")
+
+register_toolchains(
+    "@zig_sdk//libc_aware/toolchain:linux_amd64_musl",
+    "@zig_sdk//libc_aware/toolchain:linux_arm64_musl",
+)

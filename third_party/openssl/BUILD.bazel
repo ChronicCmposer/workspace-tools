@@ -1,0 +1,21 @@
+package(default_visibility = ["//third_party:__pkg__"])
+
+filegroup(
+    name = "overlay",
+    srcs = glob(["overlay/**"]),
+)
+
+exports_files(
+    [
+        "openssl-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+alias(
+    name = "openssl",
+    actual = "@openssl//:openssl",
+    visibility = ["//visibility:public"],
+)
+

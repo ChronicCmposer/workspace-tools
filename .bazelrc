@@ -1,0 +1,13 @@
+common --color=yes
+test --test_output=errors
+
+# Machine-local overrides; ignored by git.
+try-import %workspace%/.bazelrc.user
+
+# Default to static musl builds for the host architecture (x86_64).
+build --platforms=//platforms:linux_x86_64_musl
+
+build:x86_64 --platforms=//platforms:linux_x86_64_musl
+build:x86_64 --use_target_platform_for_tests=true
+build:aarch64 --platforms=//platforms:linux_aarch64_musl
+build:aarch64 --use_target_platform_for_tests=true
