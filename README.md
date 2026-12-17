@@ -37,36 +37,26 @@ their upstream release asset names (`x86_64`/`aarch64`).
 Per-architecture release archives are built with:
 
 ```sh
-bazel build --config=release //release:release_tars
+bazel build --config=release //:release_tars
 ```
 
 Outputs:
 
-- `//release:workspace_tools_amd64` → `workspace-tools-linux-amd64.tar.gz`
-- `//release:workspace_tools_arm64` → `workspace-tools-linux-arm64.tar.gz`
+- `//:workspace_tools_amd64` → `workspace-tools-linux-amd64.tar.gz`
+- `//:workspace_tools_arm64` → `workspace-tools-linux-arm64.tar.gz`
 
 Each archive has a top-level `workspace-tools-linux-<arch>/` directory:
 
 ```text
 workspace-tools-linux-<arch>/
-  BUILD.bazel                     # mode 0644
   bin/workspace_status            # mode 0755, static musl ELF
   bin/publish                     # mode 0755, static musl ELF
 ```
 
-The archive `BUILD.bazel` exposes public labels for downstream pins:
-
-```python
-package(default_visibility = ["//visibility:public"])
-exports_files(["BUILD.bazel"])
-filegroup(name = "workspace_status", srcs = ["bin/workspace_status"])
-filegroup(name = "publish", srcs = ["bin/publish"])
-```
-
-Archives intentionally contain only the two binaries and `BUILD.bazel`. No
-`BUILD-INFO.txt` is embedded, and no shell launchers, `release.sh`, or
-`rules/publish.bzl` files are shipped; downstream consumers keep their local
-`rules/publish.bzl`.
+Archives contain only the two binaries. No `BUILD.bazel`, `BUILD-INFO.txt`,
+shell launchers, `release.sh`, or `rules/publish.bzl` files are embedded;
+downstream consumers supply any Bazel repository metadata in their own module
+extensions and keep their local `rules/publish.bzl`.
 
 ## Release procedure
 
@@ -91,7 +81,7 @@ Archives intentionally contain only the two binaries and `BUILD.bazel`. No
 4. Build the release archives (strict preflight runs here):
 
    ```sh
-   bazel build --config=release //release:release_tars
+   bazel build --config=release //:release_tars
    ```
 
 5. Copy versioned archives and print SHA-256 hashes:
