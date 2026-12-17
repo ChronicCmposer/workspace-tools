@@ -40,7 +40,6 @@ pkg_files(
         ":workspace_status_amd64",
     ],
     attributes = pkg_attributes(mode = "0755"),
-    prefix = "bin",
     strip_prefix = strip_prefix.files_only(),
 )
 
@@ -51,7 +50,6 @@ pkg_files(
         ":workspace_status_arm64",
     ],
     attributes = pkg_attributes(mode = "0755"),
-    prefix = "bin",
     strip_prefix = strip_prefix.files_only(),
 )
 
@@ -59,7 +57,6 @@ pkg_tar(
     name = "workspace_tools_amd64",
     extension = "tar.gz",
     out = "workspace-tools-linux-amd64.tar.gz",
-    package_dir = "workspace-tools-linux-amd64",
     srcs = [":amd64_bins"],
 )
 
@@ -67,7 +64,6 @@ pkg_tar(
     name = "workspace_tools_arm64",
     extension = "tar.gz",
     out = "workspace-tools-linux-arm64.tar.gz",
-    package_dir = "workspace-tools-linux-arm64",
     srcs = [":arm64_bins"],
 )
 

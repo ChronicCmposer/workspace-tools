@@ -45,18 +45,18 @@ Outputs:
 - `//:workspace_tools_amd64` → `workspace-tools-linux-amd64.tar.gz`
 - `//:workspace_tools_arm64` → `workspace-tools-linux-arm64.tar.gz`
 
-Each archive has a top-level `workspace-tools-linux-<arch>/` directory:
+Each archive contains the two binaries flat at the archive root:
 
 ```text
-workspace-tools-linux-<arch>/
-  bin/workspace_status            # mode 0755, static musl ELF
-  bin/publish                     # mode 0755, static musl ELF
+workspace_status                  # mode 0755, static musl ELF
+publish                           # mode 0755, static musl ELF
 ```
 
-Archives contain only the two binaries. No `BUILD.bazel`, `BUILD-INFO.txt`,
-shell launchers, `release.sh`, or `rules/publish.bzl` files are embedded;
-downstream consumers supply any Bazel repository metadata in their own module
-extensions and keep their local `rules/publish.bzl`.
+Archives contain only the two binaries. No `bin/` directory, top-level wrapper
+directory, `BUILD.bazel`, `BUILD-INFO.txt`, shell launchers, `release.sh`, or
+`rules/publish.bzl` files are embedded; downstream consumers supply any Bazel
+repository metadata in their own module extensions and keep their local
+`rules/publish.bzl`.
 
 ## Release procedure
 
