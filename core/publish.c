@@ -1305,6 +1305,34 @@ static char *join_targets(const struct string_list *targets)
 	return joined;
 }
 
+static char *join_targets_expression(const struct string_list *targets)
+{
+	size_t total = 1;
+	size_t i;
+	char *joined;
+	char *cursor;
+
+	for (i = 0; i < targets->count; i++)
+		total += strlen(targets->items[i]) + 3;
+	joined = malloc(total);
+	if (!joined)
+		return NULL;
+	cursor = joined;
+	for (i = 0; i < targets->count; i++) {
+		size_t length = strlen(targets->items[i]);
+
+		if (i > 0) {
+			*cursor++ = ' ';
+			*cursor++ = '+';
+			*cursor++ = ' ';
+		}
+		memcpy(cursor, targets->items[i], length);
+		cursor += length;
+	}
+	*cursor = '\0';
+	return joined;
+}
+
 static int check_freshness(const char *bazel, const char *release_config,
 			   const char *workspace,
 			   const struct string_list *targets, char *error,
@@ -1312,6 +1340,7 @@ static int check_freshness(const char *bazel, const char *release_config,
 {
 	char config_flag[PATH_MAX];
 	char child_error[256];
+	char *query_expression;
 	char **argv;
 	size_t argv_size = targets->count + 6;
 	size_t i;
@@ -1323,8 +1352,14 @@ static int check_freshness(const char *bazel, const char *release_config,
 		snprintf(error, error_size, "release config name is too long");
 		return -1;
 	}
+	query_expression = join_targets_expression(targets);
+	if (!query_expression) {
+		snprintf(error, error_size, "out of memory");
+		return -1;
+	}
 	argv = calloc(argv_size, sizeof(*argv));
 	if (!argv) {
+		free(query_expression);
 		snprintf(error, error_size, "out of memory");
 		return -1;
 	}
@@ -1334,8 +1369,7 @@ static int check_freshness(const char *bazel, const char *release_config,
 	argv[index++] = (char *)"cquery";
 	argv[index++] = (char *)"--output=files";
 	argv[index++] = config_flag;
-	for (i = 0; i < targets->count; i++)
-		argv[index++] = targets->items[i];
+	argv[index++] = query_expression;
 	argv[index] = NULL;
 	if (run_child_command(argv, workspace, child_error,
 			      sizeof(child_error)) != 0) {
@@ -1354,6 +1388,7 @@ static int check_freshness(const char *bazel, const char *release_config,
 			failed = 1;
 	}
 	free(argv);
+	free(query_expression);
 	if (failed) {
 		char *joined = join_targets(targets);
 

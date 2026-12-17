@@ -1156,6 +1156,8 @@ static int test_freshness_failure_build(const char *root)
 	CHECK(contains(log_content, "cquery\t") &&
 		      contains(log_content, "build\t"),
 	      "expected both commands: %s", log_content);
+	CHECK(contains(log_content, "//release:a + //release:b"),
+	      "expected combined cquery expression: %s", log_content);
 	return 0;
 }
 
