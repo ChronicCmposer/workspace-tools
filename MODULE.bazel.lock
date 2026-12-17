@@ -257,6 +257,21 @@
         }
       }
     },
+    "//third_party/expat:expat-module-extension.bzl%expat": {
+      "general": {
+        "bzlTransitiveDigest": "3GH4p0Az8DZlr6V2LRIuvflj6JuIT0H60XVCLc09rAQ=",
+        "usagesDigest": "tpuahnNPgQyoQXLwJzPTcQzLQhU5truMY3qNdi4EfE8=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "expat": {
+            "repoRuleId": "@@//third_party/expat:expat-module-extension.bzl%_expat_archive",
+            "attributes": {
+              "pin": "@@//third_party/expat:pin.json"
+            }
+          }
+        }
+      }
+    },
     "//third_party/git:git-module-extension.bzl%git": {
       "general": {
         "bzlTransitiveDigest": "vGDxXEw4Xz9LwFad88/bBeAVgBr/MJNkx2QqEbjDnRE=",

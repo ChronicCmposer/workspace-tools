@@ -1,0 +1,41 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "provenance",
+    srcs = [
+        "//third_party/git:provenance/provenance.c",
+    ],
+    hdrs = [
+        "//third_party/git:provenance/provenance.h",
+    ],
+    includes = ["../third_party/git/provenance"],
+    linkstatic = True,
+    deps = ["//third_party/git:git_bridge"],
+)
+
+cc_binary(
+    name = "workspace_status",
+    srcs = ["workspace_status.c"],
+    linkstatic = True,
+    linkopts = ["-static"],
+    deps = [":provenance"],
+)
+
+cc_test(
+    name = "workspace_status_test",
+    srcs = ["workspace_status_test.c"],
+    data = [
+        ":workspace_status",
+        "//third_party/git:git",
+        "//third_party/git:provenance_fake_ssh",
+    ],
+    env = {
+        "WORKSPACE_STATUS_RLOCATION": "$(rlocationpath :workspace_status)",
+        "GIT_RLOCATION": "$(rlocationpath //third_party/git:git)",
+        "FAKE_SSH_RLOCATION": "$(rlocationpath //third_party/git:provenance_fake_ssh)",
+    },
+    linkstatic = True,
+    linkopts = ["-static"],
+)

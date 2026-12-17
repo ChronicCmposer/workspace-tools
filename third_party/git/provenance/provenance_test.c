@@ -405,15 +405,15 @@ static int test_success(const char *root)
 	      "path too long");
 	CHECK(join_path(repo2, sizeof(repo2), root, "repo2") == 0,
 	      "path too long");
-	CHECK(create_clean_tagged_repo(repo1, "v1.0") == 0,
+	CHECK(create_clean_tagged_repo(repo1, "v1.0.0") == 0,
 	      "creating repo1 failed");
-	CHECK(sync_ready_remotes(repo1, root, "repo1", "v1.0") == 0,
+	CHECK(sync_ready_remotes(repo1, root, "repo1", "v1.0.0") == 0,
 	      "syncing repo1 remotes failed");
 	CHECK(create_repo(repo2) == 0, "creating repo2 failed");
 	CHECK(commit_file(repo2, "other.txt", "other\n", "initial") == 0,
 	      "commit repo2 failed");
-	CHECK(tag_annotated(repo2, "v2.0") == 0, "tag repo2 failed");
-	CHECK(sync_ready_remotes(repo2, root, "repo2", "v2.0") == 0,
+	CHECK(tag_annotated(repo2, "v2.0.0") == 0, "tag repo2 failed");
+	CHECK(sync_ready_remotes(repo2, root, "repo2", "v2.0.0") == 0,
 	      "syncing repo2 remotes failed");
 	CHECK(get_head(repo1, expected1, sizeof(expected1)) == 0,
 	      "get head repo1 failed");
@@ -433,7 +433,7 @@ static int test_success(const char *root)
 	CHECK(contains(err, "not initialized"),
 	      "preflight error should mention initialization: %s", err);
 
-	CHECK(harness_git_init(repo1, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo1, NULL, err, sizeof(err)) == 0,
 	      "init repo1 failed: %s", err);
 	out[0] = 'x';
 	CHECK(harness_git_stable_commit(out, sizeof(out)) == -1,
@@ -454,7 +454,7 @@ static int test_success(const char *root)
 	      "commit mismatch: got '%s', expected '%s'", out, expected1);
 	CHECK(harness_git_stable_tag(out, sizeof(out)) == 0,
 	      "tag getter failed");
-	CHECK(strcmp(out, "v1.0") == 0, "tag mismatch: got '%s'", out);
+	CHECK(strcmp(out, "v1.0.0") == 0, "tag mismatch: got '%s'", out);
 
 	harness_git_deinit();
 	harness_git_deinit();
@@ -463,7 +463,7 @@ static int test_success(const char *root)
 	      "commit getter after deinit must fail");
 	CHECK(out[0] == '\0', "commit getter after deinit must clear output");
 
-	CHECK(harness_git_init(repo2, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo2, NULL, err, sizeof(err)) == 0,
 	      "re-init repo2 failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == 0,
 	      "preflight repo2 failed: %s", err);
@@ -473,7 +473,7 @@ static int test_success(const char *root)
 	      "repo2 commit mismatch: got '%s', expected '%s'", out, expected2);
 	CHECK(harness_git_stable_tag(out, sizeof(out)) == 0,
 	      "tag getter repo2 failed");
-	CHECK(strcmp(out, "v2.0") == 0, "repo2 tag mismatch: got '%s'", out);
+	CHECK(strcmp(out, "v2.0.0") == 0, "repo2 tag mismatch: got '%s'", out);
 	harness_git_deinit();
 	return 0;
 }
@@ -487,15 +487,15 @@ static int test_dirty_tracked(const char *root)
 	      "path too long");
 	CHECK(join_path(repo2, sizeof(repo2), root, "repo2") == 0,
 	      "path too long");
-	CHECK(create_clean_tagged_repo(repo1, "v1") == 0,
+	CHECK(create_clean_tagged_repo(repo1, "v1.0.0") == 0,
 	      "creating repo1 failed");
-	CHECK(sync_ready_remotes(repo1, root, "dirty1", "v1") == 0,
+	CHECK(sync_ready_remotes(repo1, root, "dirty1", "v1.0.0") == 0,
 	      "syncing dirty1 remotes failed");
 	CHECK(join_path(path, sizeof(path), repo1, "file.txt") == 0,
 	      "path too long");
 	CHECK(write_file(path, "modified unstaged\n") == 0,
 	      "writing modification failed");
-	CHECK(harness_git_init(repo1, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo1, NULL, err, sizeof(err)) == 0,
 	      "init repo1 failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
 	      "dirty preflight must fail");
@@ -513,9 +513,9 @@ static int test_dirty_tracked(const char *root)
 	CHECK(out[0] == '\0', "tag getter output must be empty");
 	harness_git_deinit();
 
-	CHECK(create_clean_tagged_repo(repo2, "v1") == 0,
+	CHECK(create_clean_tagged_repo(repo2, "v1.0.0") == 0,
 	      "creating repo2 failed");
-	CHECK(sync_ready_remotes(repo2, root, "dirty2", "v1") == 0,
+	CHECK(sync_ready_remotes(repo2, root, "dirty2", "v1.0.0") == 0,
 	      "syncing dirty2 remotes failed");
 	CHECK(join_path(path, sizeof(path), repo2, "file.txt") == 0,
 	      "path too long");
@@ -523,7 +523,7 @@ static int test_dirty_tracked(const char *root)
 	      "writing staged change failed");
 	CHECK(run_git(repo2, "add", "--", "file.txt", NULL) == 0,
 	      "git add failed");
-	CHECK(harness_git_init(repo2, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo2, NULL, err, sizeof(err)) == 0,
 	      "init repo2 failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
 	      "staged preflight must fail");
@@ -552,30 +552,30 @@ static int test_untracked_and_ignored(const char *root)
 	CHECK(create_repo(repo1) == 0, "create repo1 failed");
 	CHECK(commit_file(repo1, ".gitignore", "ignored.txt\n", "initial") == 0,
 	      "commit .gitignore failed");
-	CHECK(tag_annotated(repo1, "v1") == 0, "tag repo1 failed");
-	CHECK(sync_ready_remotes(repo1, root, "ignored1", "v1") == 0,
+	CHECK(tag_annotated(repo1, "v1.0.0") == 0, "tag repo1 failed");
+	CHECK(sync_ready_remotes(repo1, root, "ignored1", "v1.0.0") == 0,
 	      "syncing ignored1 remotes failed");
 	CHECK(join_path(path, sizeof(path), repo1, "ignored.txt") == 0,
 	      "path too long");
 	CHECK(write_file(path, "ignored content\n") == 0,
 	      "writing ignored file failed");
-	CHECK(harness_git_init(repo1, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo1, NULL, err, sizeof(err)) == 0,
 	      "init repo1 failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == 0,
 	      "ignored file must not fail preflight: %s", err);
 	CHECK(harness_git_stable_tag(out, sizeof(out)) == 0 &&
-	      strcmp(out, "v1") == 0, "tag getter failed after ignored file");
+	      strcmp(out, "v1.0.0") == 0, "tag getter failed after ignored file");
 	harness_git_deinit();
 
-	CHECK(create_clean_tagged_repo(repo2, "v1") == 0,
+	CHECK(create_clean_tagged_repo(repo2, "v1.0.0") == 0,
 	      "create repo2 failed");
-	CHECK(sync_ready_remotes(repo2, root, "ignored2", "v1") == 0,
+	CHECK(sync_ready_remotes(repo2, root, "ignored2", "v1.0.0") == 0,
 	      "syncing ignored2 remotes failed");
 	CHECK(join_path(path, sizeof(path), repo2, "untracked.txt") == 0,
 	      "path too long");
 	CHECK(write_file(path, "untracked\n") == 0,
 	      "writing untracked file failed");
-	CHECK(harness_git_init(repo2, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo2, NULL, err, sizeof(err)) == 0,
 	      "init repo2 failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
 	      "untracked file preflight must fail");
@@ -595,13 +595,13 @@ static int test_branch_failures(const char *root)
 	      "path too long");
 	CHECK(join_path(repo2, sizeof(repo2), root, "devbranch") == 0,
 	      "path too long");
-	CHECK(create_clean_tagged_repo(repo1, "v1") == 0,
+	CHECK(create_clean_tagged_repo(repo1, "v1.0.0") == 0,
 	      "create detached repo failed");
-	CHECK(sync_ready_remotes(repo1, root, "detached", "v1") == 0,
+	CHECK(sync_ready_remotes(repo1, root, "detached", "v1.0.0") == 0,
 	      "syncing detached remotes failed");
 	CHECK(run_git(repo1, "checkout", "--detach", "HEAD", NULL) == 0,
 	      "detach checkout failed");
-	CHECK(harness_git_init(repo1, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo1, NULL, err, sizeof(err)) == 0,
 	      "init detached repo failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
 	      "detached preflight must fail");
@@ -611,13 +611,13 @@ static int test_branch_failures(const char *root)
 	      "missing expected branch: %s", err);
 	harness_git_deinit();
 
-	CHECK(create_clean_tagged_repo(repo2, "v1") == 0,
+	CHECK(create_clean_tagged_repo(repo2, "v1.0.0") == 0,
 	      "create dev repo failed");
-	CHECK(sync_ready_remotes(repo2, root, "devbranch", "v1") == 0,
+	CHECK(sync_ready_remotes(repo2, root, "devbranch", "v1.0.0") == 0,
 	      "syncing devbranch remotes failed");
 	CHECK(run_git(repo2, "checkout", "-b", "dev", NULL) == 0,
 	      "checkout -b dev failed");
-	CHECK(harness_git_init(repo2, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo2, NULL, err, sizeof(err)) == 0,
 	      "init dev repo failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
 	      "dev branch preflight must fail");
@@ -641,7 +641,7 @@ static int test_tag_failures(const char *root)
 	CHECK(sync_remote(repo, root, "notags-origin.git", "origin", NULL, 1,
 			  0) == 0,
 	      "syncing notags remote failed");
-	CHECK(harness_git_init(repo, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo, NULL, err, sizeof(err)) == 0,
 	      "init no-tag repo failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
 	      "no-tag preflight must fail");
@@ -658,7 +658,7 @@ static int test_tag_failures(const char *root)
 	CHECK(sync_remote(repo, root, "lightweight-origin.git", "origin", NULL,
 			  1, 0) == 0,
 	      "syncing lightweight remote failed");
-	CHECK(harness_git_init(repo, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo, NULL, err, sizeof(err)) == 0,
 	      "init lightweight repo failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
 	      "lightweight preflight must fail");
@@ -672,19 +672,39 @@ static int test_tag_failures(const char *root)
 	CHECK(create_repo(repo) == 0, "create two-tag repo failed");
 	CHECK(commit_file(repo, "file.txt", "hello\n", "initial") == 0,
 	      "commit failed");
-	CHECK(tag_annotated(repo, "v1") == 0, "annotated tag failed");
+	CHECK(tag_annotated(repo, "v1.0.0") == 0, "annotated tag failed");
 	CHECK(tag_lightweight(repo, "l1") == 0, "lightweight tag failed");
 	CHECK(sync_remote(repo, root, "twotags-origin.git", "origin", NULL, 1,
 			  0) == 0,
 	      "syncing twotags remote failed");
-	CHECK(harness_git_init(repo, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo, NULL, err, sizeof(err)) == 0,
 	      "init two-tag repo failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
 	      "two-tag preflight must fail");
 	CHECK(contains(err, "multiple tags point at HEAD"),
 	      "missing multiple-tag error: %s", err);
-	CHECK(contains(err, "v1") && contains(err, "l1"),
+	CHECK(contains(err, "v1.0.0") && contains(err, "l1"),
 	      "missing offending tag names: %s", err);
+	harness_git_deinit();
+
+	CHECK(join_path(repo, sizeof(repo), root, "nonversion") == 0,
+	      "path too long");
+	CHECK(create_repo(repo) == 0, "create nonversion repo failed");
+	CHECK(commit_file(repo, "file.txt", "hello\n", "initial") == 0,
+	      "commit failed");
+	CHECK(tag_annotated(repo, "release-1") == 0,
+	      "non-version tag failed");
+	CHECK(sync_remote(repo, root, "nonversion-origin.git", "origin", NULL,
+			  1, 0) == 0,
+	      "syncing nonversion remote failed");
+	CHECK(harness_git_init(repo, NULL, err, sizeof(err)) == 0,
+	      "init nonversion repo failed: %s", err);
+	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
+	      "non-version tag preflight must fail");
+	CHECK(contains(err, "not a vX.Y.Z release tag"),
+	      "missing non-version tag error: %s", err);
+	CHECK(contains(err, "release-1"),
+	      "missing non-version tag name: %s", err);
 	harness_git_deinit();
 	return 0;
 }
@@ -707,7 +727,7 @@ static int test_multi_failure(const char *root)
 	      "path too long");
 	CHECK(write_file(path, "untracked\n") == 0,
 	      "writing untracked file failed");
-	CHECK(harness_git_init(repo, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo, NULL, err, sizeof(err)) == 0,
 	      "init multi repo failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
 	      "multi-failure preflight must fail");
@@ -747,19 +767,23 @@ static int test_lifecycle_errors(const char *root)
 	CHECK(harness_git_stable_tag(out, sizeof(out)) == -1,
 	      "tag getter before init must fail");
 
-	CHECK(harness_git_init(missing, err, sizeof(err)) == -1,
+	CHECK(harness_git_init(missing, NULL, err, sizeof(err)) == -1,
 	      "init nonexistent path must fail");
 	CHECK(err[0] != '\0', "init failure must describe error");
 	CHECK(contains(err, "cannot change") || contains(err, "not a git repository"),
 	      "unexpected init error: %s", err);
 
-	CHECK(create_clean_tagged_repo(repo, "release-v1") == 0,
+	CHECK(create_clean_tagged_repo(repo, "v1.0.0") == 0,
 	      "create repo failed");
-	CHECK(sync_ready_remotes(repo, root, "lifecycle", "release-v1") == 0,
+	CHECK(sync_ready_remotes(repo, root, "lifecycle", "v1.0.0") == 0,
 	      "syncing lifecycle remotes failed");
-	CHECK(harness_git_init(repo, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo, "bad..branch", err, sizeof(err)) == -1,
+	      "init with invalid branch must fail");
+	CHECK(contains(err, "invalid branch name"),
+	      "invalid branch error mismatch: %s", err);
+	CHECK(harness_git_init(repo, NULL, err, sizeof(err)) == 0,
 	      "init repo failed: %s", err);
-	CHECK(harness_git_init(repo, err, sizeof(err)) == -1,
+	CHECK(harness_git_init(repo, NULL, err, sizeof(err)) == -1,
 	      "repeated init must fail");
 	CHECK(contains(err, "already initialized"),
 	      "repeated init error mismatch: %s", err);
@@ -780,7 +804,7 @@ static int test_lifecycle_errors(const char *root)
 	CHECK(sync_remote(repo_no_tag, root, "lifecycle-notag-origin.git",
 			  "origin", NULL, 1, 0) == 0,
 	      "syncing no-tag remote failed");
-	CHECK(harness_git_init(repo_no_tag, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo_no_tag, NULL, err, sizeof(err)) == 0,
 	      "init failing repo failed: %s", err);
 	for (i = 0; i < (int)sizeof(tiny); i++)
 		tiny[i] = 'X';
@@ -803,21 +827,21 @@ static int test_bare_repo(const char *root)
 	      "path too long");
 	CHECK(join_path(bare, sizeof(bare), root, "bare.git") == 0,
 	      "path too long");
-	CHECK(create_clean_tagged_repo(normal, "v1") == 0,
+	CHECK(create_clean_tagged_repo(normal, "v1.0.0") == 0,
 	      "create normal repo failed");
 	CHECK(get_head(normal, expected_commit, sizeof(expected_commit)) == 0,
 	      "get head failed");
-	snprintf(expected_tag, sizeof(expected_tag), "%s", "v1");
+	snprintf(expected_tag, sizeof(expected_tag), "%s", "v1.0.0");
 
 	CHECK(make_bare_remote(bare) == 0, "creating bare repo failed");
 	CHECK(add_ssh_remote(bare, "origin", normal) == 0,
 	      "adding origin remote to bare repo failed");
 	CHECK(run_git(bare, "fetch", "origin",
 		      "refs/heads/main:refs/heads/main",
-		      "refs/tags/v1:refs/tags/v1", NULL) == 0,
+		      "refs/tags/v1.0.0:refs/tags/v1.0.0", NULL) == 0,
 	      "fetch into bare repo failed");
 
-	CHECK(harness_git_init(bare, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(bare, NULL, err, sizeof(err)) == 0,
 	      "init bare repo failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == 0,
 	      "bare repo preflight failed: %s", err);
@@ -840,9 +864,9 @@ static int test_remote_no_remotes(const char *root)
 
 	CHECK(join_path(repo, sizeof(repo), root, "no-remotes") == 0,
 	      "path too long");
-	CHECK(create_clean_tagged_repo(repo, "v1") == 0,
+	CHECK(create_clean_tagged_repo(repo, "v1.0.0") == 0,
 	      "creating repo failed");
-	CHECK(harness_git_init(repo, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo, NULL, err, sizeof(err)) == 0,
 	      "init failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
 	      "preflight without remotes must fail");
@@ -865,14 +889,14 @@ static int test_remote_url_counts(const char *root)
 	      "path too long");
 	CHECK(join_path(bare, sizeof(bare), root, "unused.git") == 0,
 	      "path too long");
-	CHECK(create_clean_tagged_repo(repo_zero, "v1") == 0,
+	CHECK(create_clean_tagged_repo(repo_zero, "v1.0.0") == 0,
 	      "creating zero-url repo failed");
 	CHECK(add_ssh_remote(repo_zero, "origin", bare) == 0,
 	      "adding origin failed");
 	CHECK(run_git(repo_zero, "config", "--unset", "remote.origin.url",
 		      NULL) == 0,
 	      "unsetting remote URL failed");
-	CHECK(harness_git_init(repo_zero, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo_zero, NULL, err, sizeof(err)) == 0,
 	      "init zero-url repo failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
 	      "zero-URL preflight must fail");
@@ -883,10 +907,10 @@ static int test_remote_url_counts(const char *root)
 	CHECK(join_path(repo_multi, sizeof(repo_multi), root,
 			"multi-urls") == 0,
 	      "path too long");
-	CHECK(create_clean_tagged_repo(repo_multi, "v1") == 0,
+	CHECK(create_clean_tagged_repo(repo_multi, "v1.0.0") == 0,
 	      "creating multi-url repo failed");
 	CHECK(sync_remote(repo_multi, root, "multi-urls-origin.git", "origin",
-			  "v1", 1, 1) == 0,
+			  "v1.0.0", 1, 1) == 0,
 	      "syncing multi-url origin failed");
 	CHECK(ssh_url_for_path(url, sizeof(url),
 			       "/tmp/second-fetch-url.git") == 0,
@@ -894,7 +918,7 @@ static int test_remote_url_counts(const char *root)
 	CHECK(run_git(repo_multi, "config", "--add", "remote.origin.url", url,
 		      NULL) == 0,
 	      "adding second URL failed");
-	CHECK(harness_git_init(repo_multi, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo_multi, NULL, err, sizeof(err)) == 0,
 	      "init multi-url repo failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
 	      "multi-URL preflight must fail");
@@ -910,12 +934,12 @@ static int test_remote_missing_main(const char *root)
 
 	CHECK(join_path(repo, sizeof(repo), root, "missing-main") == 0,
 	      "path too long");
-	CHECK(create_clean_tagged_repo(repo, "v1") == 0,
+	CHECK(create_clean_tagged_repo(repo, "v1.0.0") == 0,
 	      "creating repo failed");
 	CHECK(sync_remote(repo, root, "missing-main-origin.git", "origin",
-			  "v1", 0, 1) == 0,
+			  "v1.0.0", 0, 1) == 0,
 	      "syncing tag-only remote failed");
-	CHECK(harness_git_init(repo, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo, NULL, err, sizeof(err)) == 0,
 	      "init failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
 	      "missing-main preflight must fail");
@@ -936,11 +960,11 @@ static int test_remote_wrong_main(const char *root)
 	      "path too long");
 	CHECK(join_path(bare, sizeof(bare), root, "wrong-main-origin.git") == 0,
 	      "path too long");
-	CHECK(create_clean_tagged_repo(repo, "v1") == 0,
+	CHECK(create_clean_tagged_repo(repo, "v1.0.0") == 0,
 	      "creating repo failed");
 	CHECK(make_bare_remote(bare) == 0, "creating bare failed");
 	CHECK(add_ssh_remote(repo, "origin", bare) == 0, "adding remote failed");
-	CHECK(push_remote_refs(repo, "origin", "v1", 0, 1) == 0,
+	CHECK(push_remote_refs(repo, "origin", "v1.0.0", 0, 1) == 0,
 	      "pushing tag failed");
 
 	CHECK(create_repo(other) == 0, "creating other repo failed");
@@ -953,7 +977,7 @@ static int test_remote_wrong_main(const char *root)
 
 	CHECK(get_head(repo, expected, sizeof(expected)) == 0,
 	      "get_head failed");
-	CHECK(harness_git_init(repo, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo, NULL, err, sizeof(err)) == 0,
 	      "init failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
 	      "wrong-main preflight must fail");
@@ -961,7 +985,7 @@ static int test_remote_wrong_main(const char *root)
 	      "missing wrong-main error: %s", err);
 	CHECK(contains(err, expected),
 	      "wrong-main error should include expected OID: %s", err);
-	CHECK(!contains(err, "missing ref refs/tags/v1"),
+	CHECK(!contains(err, "missing ref refs/tags/v1.0.0"),
 	      "tag should not be reported missing: %s", err);
 	harness_git_deinit();
 	return 0;
@@ -973,16 +997,16 @@ static int test_remote_missing_tag(const char *root)
 
 	CHECK(join_path(repo, sizeof(repo), root, "missing-tag") == 0,
 	      "path too long");
-	CHECK(create_clean_tagged_repo(repo, "v1") == 0,
+	CHECK(create_clean_tagged_repo(repo, "v1.0.0") == 0,
 	      "creating repo failed");
 	CHECK(sync_remote(repo, root, "missing-tag-origin.git", "origin", NULL,
 			  1, 0) == 0,
 	      "syncing main-only remote failed");
-	CHECK(harness_git_init(repo, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo, NULL, err, sizeof(err)) == 0,
 	      "init failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
 	      "missing-tag preflight must fail");
-	CHECK(contains(err, "remote 'origin': missing ref refs/tags/v1"),
+	CHECK(contains(err, "remote 'origin': missing ref refs/tags/v1.0.0"),
 	      "missing tag error: %s", err);
 	harness_git_deinit();
 	return 0;
@@ -999,23 +1023,23 @@ static int test_remote_wrong_tag_object(const char *root)
 	CHECK(create_repo(repo) == 0, "creating repo failed");
 	CHECK(commit_file(repo, "file.txt", "hello\n", "initial") == 0,
 	      "commit failed");
-	CHECK(tag_annotated_message(repo, "v1", "release one") == 0,
+	CHECK(tag_annotated_message(repo, "v1.0.0", "release one") == 0,
 	      "tagging failed");
 	CHECK(make_bare_remote(bare) == 0, "creating bare failed");
 	CHECK(add_ssh_remote(repo, "origin", bare) == 0, "adding remote failed");
-	CHECK(push_remote_refs(repo, "origin", "v1", 1, 1) == 0,
+	CHECK(push_remote_refs(repo, "origin", "v1.0.0", 1, 1) == 0,
 	      "pushing main+tag failed");
 
-	CHECK(run_git(repo, "tag", "-d", "v1", NULL) == 0,
+	CHECK(run_git(repo, "tag", "-d", "v1.0.0", NULL) == 0,
 	      "deleting local tag failed");
-	CHECK(tag_annotated_message(repo, "v1", "release two") == 0,
+	CHECK(tag_annotated_message(repo, "v1.0.0", "release two") == 0,
 	      "re-tagging failed");
 
-	CHECK(harness_git_init(repo, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo, NULL, err, sizeof(err)) == 0,
 	      "init failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
 	      "wrong-tag-object preflight must fail");
-	CHECK(contains(err, "remote 'origin': refs/tags/v1 is"),
+	CHECK(contains(err, "remote 'origin': refs/tags/v1.0.0 is"),
 	      "missing wrong-tag error: %s", err);
 	CHECK(contains(err, "expected annotated tag object"),
 	      "missing expected tag object phrasing: %s", err);
@@ -1033,19 +1057,19 @@ static int test_remote_partial_failures(const char *root)
 
 	CHECK(join_path(repo, sizeof(repo), root, "partial") == 0,
 	      "path too long");
-	CHECK(create_clean_tagged_repo(repo, "v1") == 0,
+	CHECK(create_clean_tagged_repo(repo, "v1.0.0") == 0,
 	      "creating repo failed");
-	CHECK(sync_remote(repo, root, "partial-origin.git", "origin", "v1", 1,
+	CHECK(sync_remote(repo, root, "partial-origin.git", "origin", "v1.0.0", 1,
 			  1) == 0,
 	      "syncing origin failed");
 	CHECK(sync_remote(repo, root, "partial-github.git", "github", NULL, 1,
 			  0) == 0,
 	      "syncing github failed");
-	CHECK(harness_git_init(repo, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo, NULL, err, sizeof(err)) == 0,
 	      "init failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
 	      "partial preflight must fail");
-	CHECK(contains(err, "remote 'github': missing ref refs/tags/v1"),
+	CHECK(contains(err, "remote 'github': missing ref refs/tags/v1.0.0"),
 	      "missing github tag error: %s", err);
 	CHECK(!contains(err, "remote 'origin':"),
 	      "synced origin must not be reported: %s", err);
@@ -1062,11 +1086,11 @@ static int test_remote_transport_failure(const char *root)
 	CHECK(join_path(missing, sizeof(missing), root,
 			"does-not-exist.git") == 0,
 	      "path too long");
-	CHECK(create_clean_tagged_repo(repo, "v1") == 0,
+	CHECK(create_clean_tagged_repo(repo, "v1.0.0") == 0,
 	      "creating repo failed");
 	CHECK(add_ssh_remote(repo, "origin", missing) == 0,
 	      "adding remote failed");
-	CHECK(harness_git_init(repo, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo, NULL, err, sizeof(err)) == 0,
 	      "init failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
 	      "transport-failure preflight must fail");
@@ -1110,7 +1134,7 @@ static int test_combined_local_remote_failures(const char *root)
 	CHECK(write_file(path, "untracked\n") == 0,
 	      "writing untracked file failed");
 
-	CHECK(harness_git_init(repo, err, sizeof(err)) == 0,
+	CHECK(harness_git_init(repo, NULL, err, sizeof(err)) == 0,
 	      "init failed: %s", err);
 	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
 	      "combined preflight must fail");
@@ -1124,6 +1148,63 @@ static int test_combined_local_remote_failures(const char *root)
 	      "missing remote failure: %s", err);
 	CHECK(contains(err, expected),
 	      "combined error should include expected OID: %s", err);
+	harness_git_deinit();
+	return 0;
+}
+
+static int test_custom_branch(const char *root)
+{
+	char repo[PATH_MAX], origin_bare[PATH_MAX], github_bare[PATH_MAX];
+	char err[1024], out[256];
+
+	CHECK(join_path(repo, sizeof(repo), root, "custom-branch") == 0,
+	      "path too long");
+	CHECK(join_path(origin_bare, sizeof(origin_bare), root,
+			"custom-origin.git") == 0,
+	      "path too long");
+	CHECK(join_path(github_bare, sizeof(github_bare), root,
+			"custom-github.git") == 0,
+	      "path too long");
+	CHECK(create_clean_tagged_repo(repo, "v1.0.0") == 0,
+	      "creating custom branch repo failed");
+	CHECK(run_git(repo, "branch", "-m", "main", "release", NULL) == 0,
+	      "renaming branch failed");
+	CHECK(make_bare_remote(origin_bare) == 0,
+	      "creating origin bare failed");
+	CHECK(make_bare_remote(github_bare) == 0,
+	      "creating github bare failed");
+	CHECK(add_ssh_remote(repo, "origin", origin_bare) == 0,
+	      "adding origin failed");
+	CHECK(add_ssh_remote(repo, "github", github_bare) == 0,
+	      "adding github failed");
+	CHECK(run_git(repo, "push", "origin",
+		      "refs/heads/release:refs/heads/release",
+		      "refs/tags/v1.0.0:refs/tags/v1.0.0", NULL) == 0,
+	      "pushing origin failed");
+	CHECK(run_git(repo, "push", "github",
+		      "refs/heads/release:refs/heads/release",
+		      "refs/tags/v1.0.0:refs/tags/v1.0.0", NULL) == 0,
+	      "pushing github failed");
+
+	CHECK(harness_git_init(repo, "release", err, sizeof(err)) == 0,
+	      "init custom branch failed: %s", err);
+	CHECK(harness_git_preflight(err, sizeof(err)) == 0,
+	      "custom branch preflight failed: %s", err);
+	CHECK(harness_git_stable_tag(out, sizeof(out)) == 0 &&
+	      strcmp(out, "v1.0.0") == 0,
+	      "custom branch tag getter failed");
+	harness_git_deinit();
+
+	CHECK(harness_git_init(repo, "main", err, sizeof(err)) == 0,
+	      "re-init with main failed: %s", err);
+	CHECK(harness_git_preflight(err, sizeof(err)) == -1,
+	      "wrong expected branch preflight must fail");
+	CHECK(contains(err, "current branch is 'release'"),
+	      "missing actual branch name: %s", err);
+	CHECK(contains(err, "expected 'main'"),
+	      "missing expected branch name: %s", err);
+	CHECK(contains(err, "remote 'origin': missing ref refs/heads/main"),
+	      "missing custom branch remote failure: %s", err);
 	harness_git_deinit();
 	return 0;
 }
@@ -1237,6 +1318,7 @@ int main(int argc, char **argv)
 		{ "remote_transport_failure", test_remote_transport_failure },
 		{ "combined_local_remote_failures",
 		  test_combined_local_remote_failures },
+		{ "custom_branch", test_custom_branch },
 	};
 	size_t i;
 	int failed = 0;

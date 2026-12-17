@@ -1,4 +1,4 @@
-load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 load(":git_copts.bzl", "GIT_COMMON_COPTS")
 
 package(default_visibility = ["//third_party:__pkg__"])
@@ -70,4 +70,20 @@ cc_binary(
         "//core:__pkg__",
         "//third_party:__pkg__",
     ],
+)
+
+cc_test(
+    name = "provenance_test",
+    srcs = ["provenance/provenance_test.c"],
+    data = [
+        ":git",
+        ":provenance_fake_ssh",
+    ],
+    env = {
+        "PROVENANCE_TEST_GIT_RLOCATION": "$(rlocationpath :git)",
+        "PROVENANCE_FAKE_SSH_RLOCATION": "$(rlocationpath :provenance_fake_ssh)",
+    },
+    linkstatic = True,
+    linkopts = ["-static"],
+    deps = ["//core:provenance"],
 )

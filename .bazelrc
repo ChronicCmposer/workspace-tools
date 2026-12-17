@@ -4,6 +4,15 @@ test --test_output=errors
 # Machine-local overrides; ignored by git.
 try-import %workspace%/.bazelrc.user
 
+# Build provenance: emit STABLE_GIT_TAG / STABLE_GIT_COMMIT through the
+# workspace_status tool. Default builds are unstamped (placeholder tag/commit);
+# `bazel build --config=release ...` runs the strict preflight for the expected
+# branch and stamps the validated annotated vX.Y.Z tag and commit.
+# Bootstrap (once, after checkout; no vendored Git frontend needed):
+#   bazel build --workspace_status_command=/bin/true //core:workspace_status
+build --workspace_status_command=./bazel-bin/core/workspace_status
+build:release --workspace_status_command="./bazel-bin/core/workspace_status --stamped --branch main"
+
 # Default to static musl builds for the host architecture (x86_64).
 build --platforms=//platforms:linux_x86_64_musl
 

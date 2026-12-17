@@ -12,9 +12,10 @@
 #endif
 
 #define HARNESS_TAG_PREFIX "refs/tags/"
-#define HARNESS_MAIN_BRANCH "refs/heads/main"
-#define HARNESS_MAIN_BRANCH_NAME "main"
+#define HARNESS_DEFAULT_BRANCH "main"
+#define HARNESS_HEADS_PREFIX "refs/heads/"
 #define HARNESS_OPERATION_ERROR_SIZE 512
+#define HARNESS_BRANCH_NAME_SIZE 256
 
 static struct git_bridge_repo *bridge_handle;
 static int adapter_initialized;
@@ -22,6 +23,8 @@ static int adapter_initialized;
 static int preflight_validated;
 static char validated_commit[GIT_BRIDGE_OID_HEX_SIZE];
 static char *validated_tag;
+static char validated_branch_name[HARNESS_BRANCH_NAME_SIZE];
+static char validated_branch_ref[PATH_MAX];
 
 static void write_error(char *error, size_t error_size, const char *fmt, ...)
 {
@@ -76,7 +79,76 @@ static void reset_validation_cache(void)
 	preflight_validated = 0;
 }
 
-int harness_git_init(const char *repo_path, char *error, size_t error_size)
+static void reset_branch(void)
+{
+	validated_branch_name[0] = '\0';
+	validated_branch_ref[0] = '\0';
+}
+
+static int is_valid_branch_name(const char *branch)
+{
+	size_t length;
+	const char *cursor;
+
+	if (!branch || branch[0] == '\0')
+		return 0;
+	if (strcmp(branch, "@") == 0)
+		return 0;
+	if (strncmp(branch, HARNESS_HEADS_PREFIX, strlen(HARNESS_HEADS_PREFIX)) == 0)
+		return 0;
+	if (strncmp(branch, "refs/", strlen("refs/")) == 0)
+		return 0;
+	if (branch[0] == '-' || branch[0] == '/' || branch[0] == '.')
+		return 0;
+	length = strlen(branch);
+	if (branch[length - 1] == '/' || branch[length - 1] == '.')
+		return 0;
+	if (length >= strlen(".lock") &&
+	    strcmp(branch + length - strlen(".lock"), ".lock") == 0)
+		return 0;
+	if (strstr(branch, "..") || strstr(branch, "//") ||
+	    strstr(branch, "@{"))
+		return 0;
+	for (cursor = branch; *cursor; cursor++) {
+		unsigned char ch = (unsigned char)*cursor;
+
+		if (ch < 0x20 || ch == 0x7f || ch == ' ' || ch == '~' ||
+		    ch == '^' || ch == ':' || ch == '?' || ch == '*' ||
+		    ch == '[' || ch == '\\')
+			return 0;
+	}
+	return 1;
+}
+
+static int set_branch(const char *branch, char *error, size_t error_size)
+{
+	const char *expected = branch;
+
+	if (!expected || expected[0] == '\0')
+		expected = HARNESS_DEFAULT_BRANCH;
+	if (!is_valid_branch_name(expected)) {
+		write_error(error, error_size, "invalid branch name '%s'",
+			    expected);
+		return -1;
+	}
+	if (strlen(expected) >= sizeof(validated_branch_name)) {
+		write_error(error, error_size, "branch name '%s' is too long",
+			    expected);
+		return -1;
+	}
+	if (snprintf(validated_branch_ref, sizeof(validated_branch_ref),
+		     "%s%s", HARNESS_HEADS_PREFIX, expected) >=
+	    (int)sizeof(validated_branch_ref)) {
+		write_error(error, error_size, "branch name '%s' is too long",
+			    expected);
+		return -1;
+	}
+	memcpy(validated_branch_name, expected, strlen(expected) + 1);
+	return 0;
+}
+
+int harness_git_init(const char *repo_path, const char *branch, char *error,
+		     size_t error_size)
 {
 	clear_error(error, error_size);
 
@@ -94,9 +166,14 @@ int harness_git_init(const char *repo_path, char *error, size_t error_size)
 	}
 
 	reset_validation_cache();
-	bridge_handle = git_bridge_open(repo_path, error, error_size);
-	if (!bridge_handle)
+	reset_branch();
+	if (set_branch(branch, error, error_size) != 0)
 		return -1;
+	bridge_handle = git_bridge_open(repo_path, error, error_size);
+	if (!bridge_handle) {
+		reset_branch();
+		return -1;
+	}
 
 	adapter_initialized = 1;
 	return 0;
@@ -106,6 +183,7 @@ void harness_git_deinit(void)
 {
 	adapter_initialized = 0;
 	reset_validation_cache();
+	reset_branch();
 	git_bridge_close(bridge_handle);
 	bridge_handle = NULL;
 }
@@ -168,7 +246,7 @@ static void add_error_line(struct error_accumulator *errors, const char *fmt,
 	errors->buffer[errors->length] = '\0';
 }
 
-static void check_branch_is_main(struct error_accumulator *errors)
+static void check_branch(struct error_accumulator *errors)
 {
 	char ref_name[PATH_MAX];
 	char op_error[HARNESS_OPERATION_ERROR_SIZE];
@@ -186,19 +264,43 @@ static void check_branch_is_main(struct error_accumulator *errors)
 
 	if (!is_symbolic) {
 		add_error_line(errors, "HEAD is detached; expected branch '%s'",
-			       HARNESS_MAIN_BRANCH_NAME);
+			       validated_branch_name);
 		return;
 	}
 
-	if (strcmp(ref_name, HARNESS_MAIN_BRANCH) != 0) {
+	if (strcmp(ref_name, validated_branch_ref) != 0) {
 		const char *branch_name = ref_name;
 
-		if (strncmp(branch_name, "refs/heads/",
-			    strlen("refs/heads/")) == 0)
-			branch_name += strlen("refs/heads/");
+		if (strncmp(branch_name, HARNESS_HEADS_PREFIX,
+			    strlen(HARNESS_HEADS_PREFIX)) == 0)
+			branch_name += strlen(HARNESS_HEADS_PREFIX);
 		add_error_line(errors, "current branch is '%s'; expected '%s'",
-			       branch_name, HARNESS_MAIN_BRANCH_NAME);
+			       branch_name, validated_branch_name);
 	}
+}
+
+static int is_release_version_tag(const char *name)
+{
+	const char *cursor;
+	int component;
+
+	if (!name || name[0] != 'v')
+		return 0;
+	cursor = name + 1;
+	for (component = 0; component < 3; component++) {
+		const char *start = cursor;
+
+		while (*cursor >= '0' && *cursor <= '9')
+			cursor++;
+		if (cursor == start)
+			return 0;
+		if (component < 2) {
+			if (*cursor != '.')
+				return 0;
+			cursor++;
+		}
+	}
+	return *cursor == '\0';
 }
 
 static void check_head_tag(struct error_accumulator *errors,
@@ -256,6 +358,10 @@ static void check_head_tag(struct error_accumulator *errors,
 	} else if (!tags.items[0].is_annotated) {
 		add_error_line(errors,
 			       "tag '%s' is a lightweight tag; expected an annotated tag",
+			       tags.items[0].name);
+	} else if (!is_release_version_tag(tags.items[0].name)) {
+		add_error_line(errors,
+			       "tag '%s' is not a vX.Y.Z release tag",
 			       tags.items[0].name);
 	} else {
 		char *copy = dup_string(tags.items[0].name);
@@ -323,15 +429,15 @@ static void check_remote_refs(struct error_accumulator *errors,
 	const char *actual;
 
 	if (have_head) {
-		actual = find_remote_ref(refs, HARNESS_MAIN_BRANCH);
+		actual = find_remote_ref(refs, validated_branch_ref);
 		if (!actual) {
 			add_error_line(errors, "remote '%s': missing ref %s",
-				       remote_name, HARNESS_MAIN_BRANCH);
+				       remote_name, validated_branch_ref);
 		} else if (strcmp(actual, expected_head) != 0) {
 			add_error_line(errors,
 				       "remote '%s': %s is %s; expected %s",
-				       remote_name, HARNESS_MAIN_BRANCH, actual,
-				       expected_head);
+				       remote_name, validated_branch_ref,
+				       actual, expected_head);
 		}
 	}
 
@@ -482,7 +588,7 @@ int harness_git_preflight(char *error, size_t error_size)
 	tag_oid[0] = '\0';
 	errors_init(&errors, error, error_size);
 
-	check_branch_is_main(&errors);
+	check_branch(&errors);
 
 	op_error[0] = '\0';
 	if (git_bridge_resolve_head(bridge_handle, commit_hex,
