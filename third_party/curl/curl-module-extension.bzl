@@ -12,7 +12,7 @@ no configure or make runs at build time. The only generated input,
 lib/curl_config.h, was produced once by running upstream `configure` for this
 exact pin outside the repo and is committed under third_party/curl/overlay/.
 configure was run against static OpenSSL 3.5.1 (--with-openssl) and zlib 1.3.1
-(--with-zlib) built for the hermetic linux-aarch64/musl target, with libidn2,
+(--with-zlib) built for the hermetic linux-arm64/musl target, with libidn2,
 nghttp2, libssh2, libssh, brotli, zstd, gssapi, libpsl, librtmp, the LDAP/RTSP/
 dict/telnet/tftp/pop3/imap/smtp/gopher/mqtt protocols, and the built-in manual
 disabled. The header therefore sets USE_OPENSSL and the HAVE_OPENSSL_*/

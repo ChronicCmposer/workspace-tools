@@ -157,7 +157,7 @@
 #define CURL_EXTERN_SYMBOL __attribute__((__visibility__("default")))
 
 /* cpu-machine-OS */
-#define CURL_OS "aarch64-unknown-linux-musl"
+#define CURL_OS "arm64-unknown-linux-musl"
 
 /* built with multiple SSL backends */
 /* #undef CURL_WITH_MULTI_SSL */

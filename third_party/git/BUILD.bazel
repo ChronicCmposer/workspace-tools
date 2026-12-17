@@ -69,12 +69,14 @@ cc_binary(
     visibility = [
         "//core:__pkg__",
         "//third_party:__pkg__",
+        "//tools/lint/c:__pkg__",
     ],
 )
 
 cc_test(
     name = "provenance_test",
     srcs = ["provenance/provenance_test.c"],
+    visibility = ["//tools/lint/c:__pkg__"],
     data = [
         ":git",
         ":provenance_fake_ssh",

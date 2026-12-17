@@ -1,0 +1,10 @@
+{
+  "name": "starlark-go",
+  "version": "d911e04ae5514dc526e6f45db140f55134d9de14",
+  "upstream": "https://github.com/google/starlark-go/archive/d911e04ae5514dc526e6f45db140f55134d9de14.tar.gz",
+  "sha256": "45269443108dab9957ec03f381fe2c4265b689de6df5418a690be17c97ac96ca",
+  "owner_repo": "google/starlark-go",
+  "asset": "d911e04ae5514dc526e6f45db140f55134d9de14.tar.gz",
+  "source_only": true,
+  "strip_prefix": "starlark-go-d911e04ae5514dc526e6f45db140f55134d9de14"
+}

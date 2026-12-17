@@ -1,0 +1,9 @@
+{
+  "name": "linters_c_x86_64",
+  "language": "c",
+  "arch": "x86_64",
+  "version": "0.1.1",
+  "url": "https://github.com/ChronicCmposer/linters/releases/download/v0.1.1/linters-c-linux-x86_64-v0.1.1.tar.gz",
+  "sha256": "455ada10e6941dbc073140b942683255287edfa74c913eef36c84260e336be13",
+  "strip_prefix": "linters-c-linux-x86_64"
+}

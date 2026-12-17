@@ -1,0 +1,41 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+package(default_visibility = ["//third_party:__pkg__"])
+
+exports_files(
+    [
+        "starlark-go-module-extension.bzl",
+        "pin.json",
+    ],
+    visibility = ["//third_party:__pkg__"],
+)
+
+exports_files(
+    glob(["LICENSE", "NOTICE", "README.md", "THIRD_PARTY_NOTICES.md"]),
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "starlark-go",
+    actual = "@starlark_go//syntax",
+    visibility = ["//visibility:public"],
+)
+
+go_library(
+    name = "ast",
+    srcs = ["parse.go"],
+    importpath = "workspace-tools/third_party/starlark-go",
+    visibility = ["//visibility:public"],
+    deps = [":starlark-go"],
+)
+
+go_test(
+    name = "ast_test",
+    size = "small",
+    srcs = ["parse_test.go"],
+    deps = [
+        ":ast",
+        ":starlark-go",
+    ],
+)
+

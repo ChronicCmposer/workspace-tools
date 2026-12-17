@@ -1,0 +1,10 @@
+load("@c_no_comments_targets//:targets.bzl", "TARGETS")
+load("@linters_c_aarch64//:rules/c/lint.bzl", "no_comments_test")
+
+no_comments_test(
+    name = "no_comments",
+    exec_compatible_with = ["//platforms:musl_libc"],
+    targets = TARGETS,
+    tool = "//third_party/linters:c_no_comments_tool",
+    runner = "//third_party/linters:c_gate_runner",
+)

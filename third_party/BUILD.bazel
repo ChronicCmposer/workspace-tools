@@ -1,1 +1,47 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+load(":verify.bzl", "third_party_verify_all")
+
 package(default_visibility = ["//visibility:public"])
+
+go_library(
+    name = "verifier_lib",
+    srcs = [
+        "verifier.go",
+        "verifier_ast.go",
+    ],
+    importpath = "workspace-tools/third_party/verifier",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//third_party/starlark-go:ast",
+        "//third_party/starlark-go:starlark-go",
+    ],
+)
+
+go_binary(
+    name = "verifier",
+    embed = [":verifier_lib"],
+    visibility = ["//visibility:public"],
+)
+
+go_test(
+    name = "verifier_test",
+    srcs = ["verifier_test.go"],
+    embed = [":verifier_lib"],
+    size = "small",
+)
+
+third_party_verify_all(
+    subpackages(include = ["*"]),
+    overrides = {
+        "git": {
+            "extra_srcs": [
+                "git_copts.bzl",
+                "provenance/provenance.c",
+                "provenance/provenance.h",
+                "provenance/provenance_test.c",
+            ],
+        },
+        "linters": {"skip": True},
+        "starlark-go": {"skip": True},
+    },
+)

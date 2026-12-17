@@ -1,0 +1,9 @@
+{
+  "name": "linters_starlark_x86_64",
+  "language": "starlark",
+  "arch": "x86_64",
+  "version": "0.1.1",
+  "url": "https://github.com/ChronicCmposer/linters/releases/download/v0.1.1/linters-starlark-linux-x86_64-v0.1.1.tar.gz",
+  "sha256": "f931d384ac19384a6d5014f8ebd772c3acaa9c79e5d2c344100744617ba292ca",
+  "strip_prefix": "linters-starlark-linux-x86_64"
+}

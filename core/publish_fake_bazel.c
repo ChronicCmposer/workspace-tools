@@ -1,8 +1,8 @@
-/*
- * Test helper standing in for Bazel in publish tests. Logs each invocation
- * (cwd followed by argv, tab-separated) to FAKE_BAZEL_LOG when set, then
- * exits with FAKE_BAZEL_CQUERY_EXIT / FAKE_BAZEL_BUILD_EXIT (default 0).
- */
+
+
+
+
+
 #define _POSIX_C_SOURCE 200809L
 
 #include <limits.h>

@@ -1,0 +1,77 @@
+load(":unsupported.bzl", "unsupported_platform")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "linters-module-extension.bzl",
+    "pin_c_aarch64.json",
+    "pin_c_x86_64.json",
+    "pin_starlark_aarch64.json",
+    "pin_starlark_x86_64.json",
+])
+
+config_setting(
+    name = "linux_arm64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+)
+
+config_setting(
+    name = "linux_amd64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+)
+
+unsupported_platform(
+    name = "unsupported_platform",
+    tags = ["manual"],
+)
+
+filegroup(
+    name = "c_no_comments_tool",
+    srcs = select({
+        ":linux_arm64": ["@linters_c_aarch64//:no_comments_tool"],
+        ":linux_amd64": ["@linters_c_x86_64//:no_comments_tool"],
+        "//conditions:default": [":unsupported_platform"],
+    }),
+)
+
+filegroup(
+    name = "c_gate_runner",
+    srcs = select({
+        ":linux_arm64": ["@linters_c_aarch64//:gate_runner"],
+        ":linux_amd64": ["@linters_c_x86_64//:gate_runner"],
+        "//conditions:default": [":unsupported_platform"],
+    }),
+)
+
+filegroup(
+    name = "starlark_no_comments_tool",
+    srcs = select({
+        ":linux_arm64": ["@linters_starlark_aarch64//:no_comments_tool"],
+        ":linux_amd64": ["@linters_starlark_x86_64//:no_comments_tool"],
+        "//conditions:default": [":unsupported_platform"],
+    }),
+)
+
+filegroup(
+    name = "starlark_no_sh",
+    srcs = select({
+        ":linux_arm64": ["@linters_starlark_aarch64//:no_sh"],
+        ":linux_amd64": ["@linters_starlark_x86_64//:no_sh"],
+        "//conditions:default": [":unsupported_platform"],
+    }),
+)
+
+filegroup(
+    name = "starlark_lint_test_runner",
+    srcs = select({
+        ":linux_arm64": ["@linters_starlark_aarch64//:lint_test_runner"],
+        ":linux_amd64": ["@linters_starlark_x86_64//:lint_test_runner"],
+        "//conditions:default": [":unsupported_platform"],
+    }),
+)

@@ -10,7 +10,7 @@
  * https://www.openssl.org/source/license.html
  */
 
-#define PLATFORM "platform: linux-aarch64"
+#define PLATFORM "platform: linux-arm64"
 #define DATE "built on: Mon Dec  7 06:59:15 2026 UTC"
 
 /*

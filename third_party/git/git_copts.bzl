@@ -48,6 +48,6 @@ GIT_COMMON_COPTS = [
     '-DGIT_HTML_PATH=\\"/usr/share/doc/git-doc\\"',
     '-DGIT_MAN_PATH=\\"/usr/share/man\\"',
     '-DGIT_INFO_PATH=\\"/usr/share/info\\"',
-    '-DGIT_HOST_CPU=\\"aarch64\\"',
+    '-DGIT_HOST_CPU=\\"arm64\\"',
     '-DPAGER_ENV=\\"LESS=FRX\\"',
 ]

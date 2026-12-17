@@ -2,7 +2,7 @@
 #ifndef EXPAT_CONFIG_H
 #define EXPAT_CONFIG_H 1
 
-/* Little-endian target (linux/aarch64). */
+/* Little-endian target (linux/arm64). */
 #define BYTEORDER 1234
 
 #define HAVE_DLFCN_H 1

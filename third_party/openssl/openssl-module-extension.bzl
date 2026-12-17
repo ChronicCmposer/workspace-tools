@@ -23,13 +23,13 @@ build-time generator, no Configure, no `make`, and no prebuilt archive. OpenSSL'
 step normally emits configuration.h plus a family of public and internal
 headers, and `make` additionally emits buildinf.h, params_idx.c, the provider
 DER tables, and the default-provider registries. Those files were generated
-once out of tree with `./Configure linux-aarch64 no-shared no-tests no-apps
+once out of tree with `./Configure linux-arm64 no-shared no-tests no-apps
 no-docs no-legacy no-secure-memory no-asm` and committed under overlay/. The
 `overlay` attribute installs each committed file at its overlay/-relative path
 before the BUILD is rendered, so the source tree the cc_library sees already
 contains every generated header and the ten generated .c files. The compiler
 drives the hermetic zero-sysroot LLVM musl toolchain, which supplies the musl
-headers/archives and the pinned linux/aarch64 kernel headers. No shared objects
+headers/archives and the pinned linux/arm64 kernel headers. No shared objects
 are produced (linkstatic, no-shared configuration).
 """
 

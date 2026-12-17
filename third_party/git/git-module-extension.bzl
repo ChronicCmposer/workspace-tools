@@ -37,8 +37,6 @@ Consumers then depend on //third_party/git:git; @git//:git is the generated
 static executable.
 """
 
-load("//third_party/git:git_copts.bzl", "GIT_COMMON_COPTS")
-
 _PIN = Label("//third_party/git:pin.json")
 _HEX_DIGITS = "0123456789abcdef"
 
@@ -102,13 +100,6 @@ def _parse_pin(ctx):
 
     return pin
 
-def _format_common_copts():
-    lines = ["["]
-    for value in GIT_COMMON_COPTS:
-        lines.append("    %s," % json.encode(value))
-    lines.append("]")
-    return "\n".join(lines)
-
 def _render_build_file():
     return '''load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
@@ -152,8 +143,38 @@ cc_library(
 # enabled so the `git` frontend can spawn git-remote-http and the helper can
 # speak HTTPS; gettext, iconv, Perl, Python, Tcl/Tk, Rust, pthreads and Unix
 # sockets remain disabled because those dependencies are not vendored.
-_COMMON_COPTS = __GIT_COMMON_COPTS__
-
+_COMMON_COPTS = [
+    "-include",
+    "workspace_config.h",
+    "-std=gnu99",
+    "-fno-strict-aliasing",
+    "-D_GNU_SOURCE",
+    "-DHAVE_ALLOCA_H",
+    "-DHAVE_PATHS_H",
+    "-DHAVE_DEV_TTY",
+    "-DHAVE_CLOCK_GETTIME",
+    "-DHAVE_CLOCK_MONOTONIC",
+    "-DHAVE_SYNC_FILE_RANGE",
+    "-DHAVE_GETDELIM",
+    "-DHAVE_GETRANDOM",
+    "-DHAVE_SYSINFO",
+    "-DHAVE_PLATFORM_PROCINFO",
+    "-DFREAD_READS_DIRECTORIES",
+    "-DNO_STRLCPY",
+    "-DNO_GETTEXT",
+    "-DNO_ICONV",
+    "-DNO_PERL",
+    "-DNO_PTHREADS",
+    "-DNO_PYTHON",
+    "-DNO_REGEX=NeedsStartEnd",
+    "-DNO_RUST",
+    "-DNO_TCLTK",
+    "-DNO_UNIX_SOCKETS",
+    "-DSHA1_DC",
+    "-DSHA256_BLK",
+    "-DSHA1DC_NO_STANDARD_INCLUDES",
+    "-DSHA1DC_INIT_SAFE_HASH_DEFAULT=0",
+]
 # Sources shared by the `git` frontend and `git-remote-http`: upstream's
 # libgit.a plus compat code. Standalone programs are excluded here and
 # supplied by the executable that owns them (git.c + builtin/* for `git`,
@@ -280,7 +301,7 @@ exports_files(
         "templates/info/exclude",
     ],
 )
-'''.replace("__GIT_COMMON_COPTS__", _format_common_copts())
+'''
 
 
 def _git_archive_impl(ctx):

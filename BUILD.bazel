@@ -1,1 +1,11 @@
+load("//rules:publish.bzl", "publish")
+
 package(default_visibility = ["//visibility:public"])
+
+publish(
+    name = "publish",
+    archives = [
+        "//release:workspace_tools_amd64",
+        "//release:workspace_tools_arm64",
+    ],
+)

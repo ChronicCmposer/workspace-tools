@@ -7,6 +7,34 @@ bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.28")
 bazel_dep(name = "rules_rs", version = "0.2.5")
 bazel_dep(name = "hermetic_cc_toolchain", version = "4.3.0")
+bazel_dep(name = "rules_pkg", version = "1.3.0")
+bazel_dep(name = "rules_go", version = "0.65.0")
+
+go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
+go_sdk.download(version = "1.27.4")
+
+starlark_go = use_extension("//third_party/starlark-go:starlark-go-module-extension.bzl", "starlark_go")
+starlark_go.archive(name = "starlark_go")
+use_repo(starlark_go, "starlark_go")
+
+linters = use_extension("//third_party/linters:linters-module-extension.bzl", "linters")
+linters.archive(name = "linters_c_aarch64", pin = "//third_party/linters:pin_c_aarch64.json")
+linters.archive(name = "linters_c_x86_64", pin = "//third_party/linters:pin_c_x86_64.json")
+linters.archive(name = "linters_starlark_aarch64", pin = "//third_party/linters:pin_starlark_aarch64.json")
+linters.archive(name = "linters_starlark_x86_64", pin = "//third_party/linters:pin_starlark_x86_64.json")
+use_repo(
+    linters,
+    "linters_c_aarch64",
+    "linters_c_x86_64",
+    "linters_starlark_aarch64",
+    "linters_starlark_x86_64",
+)
+
+c_no_comments_targets = use_repo_rule("@linters_c_aarch64//:rules/c/discover.bzl", "c_no_comments_targets_repo")
+c_no_comments_targets(name = "c_no_comments_targets")
+
+starlark_files = use_repo_rule("@linters_starlark_aarch64//:rules/starlark/discover.bzl", "starlark_files_repo")
+starlark_files(name = "starlark_lint_files")
 
 toolchains = use_extension("@hermetic_cc_toolchain//toolchain:ext.bzl", "toolchains")
 use_repo(toolchains, "zig_sdk")

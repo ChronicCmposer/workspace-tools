@@ -622,9 +622,9 @@ static int expect_no_copy(const char *root, const char *filename)
 	return access(path, F_OK) != 0;
 }
 
-/* ------------------------------------------------------------------ */
-/* Individual test cases                                               */
-/* ------------------------------------------------------------------ */
+
+
+
 
 static int test_dir_runfiles_success(const char *root)
 {
@@ -638,7 +638,7 @@ static int test_dir_runfiles_success(const char *root)
 	CHECK(create_ready_repo(root, "main", "v1.2.3", repo, sizeof(repo)) ==
 		      0,
 	      "creating repo failed");
-	CHECK(setup_single_archive(root, "//release:linters_c_aarch64\n",
+	CHECK(setup_single_archive(root, "//release:linters_c_arm64\n",
 				   "foo.tar.gz", "abc", runfiles,
 				   sizeof(runfiles)) == 0,
 	      "creating runfiles failed");
@@ -670,9 +670,9 @@ static int test_dir_runfiles_success(const char *root)
 	      "path too long");
 	CHECK(read_file(log, log_content, sizeof(log_content)) == 0,
 	      "reading bazel log failed");
-	CHECK(contains(log_content, "cquery\t--output=files\t--config=release\t//release:linters_c_aarch64"),
+	CHECK(contains(log_content, "cquery\t--output=files\t--config=release\t//release:linters_c_arm64"),
 	      "missing cquery invocation: %s", log_content);
-	CHECK(contains(log_content, "build\t--check_up_to_date\t--config=release\t//release:linters_c_aarch64"),
+	CHECK(contains(log_content, "build\t--check_up_to_date\t--config=release\t//release:linters_c_arm64"),
 	      "missing build invocation: %s", log_content);
 	CHECK(contains(log_content, repo), "bazel not run from workspace %s: %s",
 	      repo, log_content);
@@ -694,8 +694,8 @@ static int test_manifest_runfiles_nested_physical(const char *root)
 	CHECK(create_ready_repo(root, "main", "v1.2.3", repo, sizeof(repo)) ==
 		      0,
 	      "creating repo failed");
-	/* foo via _main prefix, bar via workspace-name prefix; physical
-	 * paths are nested and use unrelated object names. */
+
+
 	logical[0] = "_main/releases/foo.tar.gz";
 	logical[1] = "workspace-tools/releases/bar.zip";
 	physical[0] = "nested/deep/object-one.bin";
@@ -1091,7 +1091,7 @@ static int test_freshness_failure_cquery(const char *root)
 	CHECK(create_ready_repo(root, "main", "v1.2.3", repo, sizeof(repo)) ==
 		      0,
 	      "creating repo failed");
-	CHECK(setup_single_archive(root, "//release:linters_c_aarch64\n",
+	CHECK(setup_single_archive(root, "//release:linters_c_arm64\n",
 				   "foo.tar.gz", "abc", runfiles,
 				   sizeof(runfiles)) == 0,
 	      "creating runfiles failed");
@@ -1104,7 +1104,7 @@ static int test_freshness_failure_cquery(const char *root)
 	CHECK(exit_code != 0, "exit code = 0, want nonzero");
 	CHECK(out[0] == '\0', "stdout = '%s', want empty", out);
 	CHECK(contains(err, "stale"), "stderr missing stale: %s", err);
-	CHECK(contains(err, "//release:linters_c_aarch64"),
+	CHECK(contains(err, "//release:linters_c_arm64"),
 	      "stderr missing target: %s", err);
 	CHECK(contains(err, "bazel build --config=release"),
 	      "stderr missing rebuild suggestion: %s", err);
@@ -1179,7 +1179,7 @@ static int test_release_config_handling(const char *root)
 	setenv("RUNFILES_DIR", runfiles, 1);
 	setenv("BUILD_WORKSPACE_DIRECTORY", repo, 1);
 
-	/* default */
+
 	CHECK(run_publish(repo, default_args, 2, out, sizeof(out), err,
 			  sizeof(err), &exit_code) == 0,
 	      "run failed");
@@ -1190,7 +1190,7 @@ static int test_release_config_handling(const char *root)
 	CHECK(contains(log_content, "--config=release"),
 	      "default config missing: %s", log_content);
 
-	/* env override */
+
 	unlink(log);
 	setenv("BAZEL_RELEASE_CONFIG", "from-env", 1);
 	out[0] = '\0';
@@ -1205,7 +1205,7 @@ static int test_release_config_handling(const char *root)
 		      !contains(log_content, "--config=release"),
 	      "env config missing: %s", log_content);
 
-	/* CLI beats env */
+
 	unlink(log);
 	out[0] = '\0';
 	err[0] = '\0';
@@ -1219,7 +1219,7 @@ static int test_release_config_handling(const char *root)
 		      !contains(log_content, "--config=from-env"),
 	      "cli config missing: %s", log_content);
 
-	/* empty env fails loudly and does not run bazel */
+
 	unlink(log);
 	setenv("BAZEL_RELEASE_CONFIG", "", 1);
 	out[0] = '\0';
@@ -1232,7 +1232,7 @@ static int test_release_config_handling(const char *root)
 	CHECK(access(log, F_OK) != 0, "bazel must not be invoked");
 	unsetenv("BAZEL_RELEASE_CONFIG");
 
-	/* empty CLI value rejected as invalid usage */
+
 	out[0] = '\0';
 	err[0] = '\0';
 	CHECK(run_publish(repo, empty_cli, 2, out, sizeof(out), err,
@@ -1322,7 +1322,7 @@ static int test_bazel_precedence(const char *root)
 	CHECK(!contains(log_content, link_a), "env BAZEL should lose: %s",
 	      log_content);
 
-	/* default "bazel" via PATH */
+
 	unlink(log);
 	unsetenv("BAZEL");
 	unsetenv("BAZEL_COMMAND");
@@ -1387,7 +1387,7 @@ static int test_naming_and_sha_vectors(const char *root)
 	CHECK(contains(out, "other.bin-v1.2.3\n"), "other suffix: %s", out);
 	CHECK(contains(out, "README-v1.2.3\n"), "README suffix: %s", out);
 	{
-		/* Verify every line has the exact "<64 hex>  <path>" format. */
+
 		char *line = out;
 		int lines = 0;
 
@@ -1507,7 +1507,7 @@ static int test_workspace_resolution(const char *root)
 	CHECK(contains(log_content, repo), "expected workspace cwd: %s",
 	      log_content);
 
-	/* --workspace overrides a bogus BUILD_WORKSPACE_DIRECTORY */
+
 	setenv("BUILD_WORKSPACE_DIRECTORY", "/nonexistent-workspace", 1);
 	out[0] = '\0';
 	err[0] = '\0';
@@ -1646,7 +1646,7 @@ static int test_executable_adjacent_runfiles_fallback(const char *root)
 	close(in_fd);
 	close(out_fd);
 	CHECK(chmod(binary, 0755) == 0, "chmod failed");
-	/* Move runfiles to <binary>.runfiles */
+
 	{
 		char target[PATH_MAX];
 
@@ -1669,7 +1669,7 @@ static int test_executable_adjacent_runfiles_fallback(const char *root)
 	setenv("BUILD_WORKSPACE_DIRECTORY", repo, 1);
 	setenv("PATH", "/nonexistent", 1);
 
-	/* Execute the copied binary directly. */
+
 	{
 		int out_pipe[2], err_pipe[2];
 		pid_t pid;
@@ -1703,8 +1703,8 @@ static int test_executable_adjacent_runfiles_fallback(const char *root)
 	return 0;
 }
 
-/* test_git_lightweight_tag had an intentional failure check above; fix its
- * repo creation helper usage in this wrapper. */
+
+
 
 struct test_case {
 	const char *name;

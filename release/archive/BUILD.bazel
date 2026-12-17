@@ -1,0 +1,13 @@
+package(default_visibility = ["//visibility:public"])
+
+exports_files(["BUILD.bazel"])
+
+filegroup(
+    name = "workspace_status",
+    srcs = glob(["bin/workspace_status"], allow_empty = True),
+)
+
+filegroup(
+    name = "publish",
+    srcs = glob(["bin/publish"], allow_empty = True),
+)

@@ -57,9 +57,6 @@ _publish = rule(
     implementation = _publish_impl,
     executable = True,
     attrs = {
-        # Not cfg="exec": the repo's exec configuration currently lacks the
-        # hermetic zig toolchain for the vendored Git/curl stack, and the tool
-        # is only symlinked (never run) during analysis/actions.
         "_tool": attr.label(
             default = _PUBLISH_TOOL,
             executable = True,

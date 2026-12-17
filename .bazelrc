@@ -13,10 +13,14 @@ try-import %workspace%/.bazelrc.user
 build --workspace_status_command=./bazel-bin/core/workspace_status
 build:release --workspace_status_command="./bazel-bin/core/workspace_status --stamped --branch main"
 
-# Default to static musl builds for the host architecture (x86_64).
-build --platforms=//platforms:linux_x86_64_musl
+# Default to static musl builds for the host architecture (amd64).
+build --platforms=//platforms:linux_amd64_musl
+# Execute tools and tests on the host-architecture musl platform so test
+# toolchains (including Go) resolve without cross-architecture emulation.
+build --extra_execution_platforms=//platforms:linux_arm64_musl
+test --platforms=//platforms:linux_arm64_musl
 
-build:x86_64 --platforms=//platforms:linux_x86_64_musl
-build:x86_64 --use_target_platform_for_tests=true
-build:aarch64 --platforms=//platforms:linux_aarch64_musl
-build:aarch64 --use_target_platform_for_tests=true
+build:amd64 --platforms=//platforms:linux_amd64_musl
+build:amd64 --use_target_platform_for_tests=true
+build:arm64 --platforms=//platforms:linux_arm64_musl
+build:arm64 --use_target_platform_for_tests=true

@@ -1,32 +1,32 @@
-/*
- * publish: copy validated release archives from Bazel runfiles to
- * $HOME/Downloads with a version suffix and print sha256sum-compatible lines.
- *
- * CLI contract:
- *   publish [--branch <name>] [--release-config <name>]
- *           [--bazel <executable>] [--workspace <dir>] [--help]
- *
- * Defaults / environment:
- *   --branch          main (must match the attached current branch)
- *   --release-config  BAZEL_RELEASE_CONFIG (default "release"; empty fails)
- *   --bazel           BAZEL, then BAZEL_COMMAND (default "bazel")
- *   --workspace       BUILD_WORKSPACE_DIRECTORY, else current directory
- *
- * Runfiles contract:
- *   publish/targets.txt   archive target labels, one per line (required)
- *   releases/<filename>   archive files (root symlinks created by rules/publish.bzl)
- *
- * Freshness check:
- *   Run from the workspace root:
- *     <bazel> cquery --output=files --config=<release-config> <targets...>
- *     <bazel> build --check_up_to_date --config=<release-config> <targets...>
- *
- * Output: one line per copied file, "<sha256>  <destination-path>".
- *
- * Destination naming: insert "-<validated tag>" before known archive suffixes
- * (.tar.gz, .tgz, .tar, .zip). For any other name (including no suffix, e.g.
- * README), append "-<validated tag>" at the end (e.g. README-v1.2.3).
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 #define _GNU_SOURCE
 
 #include <ctype.h>
@@ -85,8 +85,8 @@ struct runfiles_view {
 };
 
 struct archive_entry {
-	char *name;         /* logical basename, used for destination naming */
-	char *source_path;  /* physical path of the archive file */
+	char *name;
+	char *source_path;
 };
 
 struct archive_list {
@@ -265,9 +265,9 @@ static int is_directory(const char *path)
 	return stat(path, &info) == 0 && S_ISDIR(info.st_mode);
 }
 
-/* ------------------------------------------------------------------ */
-/* SHA-256 (self-contained, FIPS 180-4)                               */
-/* ------------------------------------------------------------------ */
+
+
+
 
 struct sha256_context {
 	uint32_t state[8];
@@ -404,7 +404,7 @@ static void sha256_final(struct sha256_context *ctx, uint8_t digest[32])
 	size_t i;
 
 	sha256_update(ctx, &padding, 1);
-	ctx->bit_length = bit_length; /* update() counted the padding byte */
+	ctx->bit_length = bit_length;
 	while (ctx->buffer_length != 56) {
 		uint8_t zero = 0;
 
@@ -458,9 +458,9 @@ static int sha256_file_hex(const char *path, char out[65], char *error,
 	return 0;
 }
 
-/* ------------------------------------------------------------------ */
-/* Runfiles handling                                                   */
-/* ------------------------------------------------------------------ */
+
+
+
 
 static void runfiles_view_free(struct runfiles_view *view)
 {
@@ -617,9 +617,9 @@ static int resolve_executable_path(const char *argv0, char *out,
 {
 	ssize_t length;
 
-	/* Prefer the invoked path so a launcher symlink keeps its own
-	 * <launcher>.runfiles directory; /proc/self/exe would resolve the
-	 * symlink and lose the target-adjacent runfiles. */
+
+
+
 	if (argv0 && argv0[0] && strchr(argv0, '/') != NULL) {
 		if (strlen(argv0) + 1 > out_size)
 			return -1;
@@ -709,8 +709,8 @@ static int runfiles_init(const char *argv0, struct runfiles_view *view,
 	return -1;
 }
 
-/* Strip a single leading repo-name segment such as "_main/" from a logical
- * runfiles path. "releases/..." is already repo-relative. */
+
+
 static const char *strip_repo_prefix(const char *logical)
 {
 	const char *slash;
@@ -1129,9 +1129,9 @@ static int validate_archives(struct archive_list *archives, char *error,
 	return 0;
 }
 
-/* ------------------------------------------------------------------ */
-/* Workspace, git preflight, freshness                                 */
-/* ------------------------------------------------------------------ */
+
+
+
 
 static int resolve_workspace(const struct options *options, char *out,
 			     size_t out_size, char *error, size_t error_size)
@@ -1370,9 +1370,9 @@ static int check_freshness(const char *bazel, const char *release_config,
 	return 0;
 }
 
-/* ------------------------------------------------------------------ */
-/* Output directory, naming, copying                                   */
-/* ------------------------------------------------------------------ */
+
+
+
 
 static int mkdir_p(const char *path, char *error, size_t error_size)
 {
