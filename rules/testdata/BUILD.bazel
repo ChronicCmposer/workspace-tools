@@ -1,0 +1,10 @@
+load("//rules:publish.bzl", "publish")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files(["fixture.tar.gz"])
+
+publish(
+    name = "fixture_publish",
+    archives = [":fixture.tar.gz"],
+)

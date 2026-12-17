@@ -39,3 +39,38 @@ cc_test(
     linkstatic = True,
     linkopts = ["-static"],
 )
+
+cc_binary(
+    name = "publish",
+    srcs = ["publish.c"],
+    linkstatic = True,
+    linkopts = ["-static"],
+    deps = [":provenance"],
+)
+
+cc_binary(
+    name = "publish_fake_bazel",
+    srcs = ["publish_fake_bazel.c"],
+    linkstatic = True,
+    linkopts = ["-static"],
+    testonly = True,
+)
+
+cc_test(
+    name = "publish_test",
+    srcs = ["publish_test.c"],
+    data = [
+        ":publish",
+        ":publish_fake_bazel",
+        "//third_party/git:git",
+        "//third_party/git:provenance_fake_ssh",
+    ],
+    env = {
+        "PUBLISH_RLOCATION": "$(rlocationpath :publish)",
+        "FAKE_BAZEL_RLOCATION": "$(rlocationpath :publish_fake_bazel)",
+        "GIT_RLOCATION": "$(rlocationpath //third_party/git:git)",
+        "FAKE_SSH_RLOCATION": "$(rlocationpath //third_party/git:provenance_fake_ssh)",
+    },
+    linkstatic = True,
+    linkopts = ["-static"],
+)
