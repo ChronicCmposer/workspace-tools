@@ -49,11 +49,33 @@ cc_binary(
 )
 
 cc_binary(
+    name = "bump_version",
+    srcs = ["bump_version.c"],
+    linkstatic = True,
+    linkopts = ["-static"],
+)
+
+cc_binary(
     name = "publish_fake_bazel",
     srcs = ["publish_fake_bazel.c"],
     linkstatic = True,
     linkopts = ["-static"],
     testonly = True,
+)
+
+cc_test(
+    name = "bump_version_test",
+    srcs = ["bump_version_test.c"],
+    data = [
+        ":bump_version",
+        "//third_party/git:git",
+    ],
+    env = {
+        "BUMP_VERSION_RLOCATION": "$(rlocationpath :bump_version)",
+        "GIT_RLOCATION": "$(rlocationpath //third_party/git:git)",
+    },
+    linkstatic = True,
+    linkopts = ["-static"],
 )
 
 cc_test(

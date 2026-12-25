@@ -13,10 +13,24 @@ musl_binary(
 )
 
 musl_binary(
+    name = "bump_version_amd64",
+    out = "amd64/bump_version",
+    target = "//core:bump_version",
+    to_arch = "amd64",
+)
+
+musl_binary(
     name = "publish_amd64",
     out = "amd64/publish",
     target = "//core:publish",
     to_arch = "amd64",
+)
+
+musl_binary(
+    name = "bump_version_arm64",
+    out = "arm64/bump_version",
+    target = "//core:bump_version",
+    to_arch = "arm64",
 )
 
 musl_binary(
@@ -36,6 +50,7 @@ musl_binary(
 pkg_files(
     name = "amd64_bins",
     srcs = [
+        ":bump_version_amd64",
         ":publish_amd64",
         ":workspace_status_amd64",
     ],
@@ -46,6 +61,7 @@ pkg_files(
 pkg_files(
     name = "arm64_bins",
     srcs = [
+        ":bump_version_arm64",
         ":publish_arm64",
         ":workspace_status_arm64",
     ],

@@ -1,6 +1,6 @@
 # workspace-tools
 
-Bazel repository delivering two static musl C tools for downstream
+Bazel repository delivering three static musl C tools for downstream
 repositories:
 
 - `workspace_status` — emits `STABLE_GIT_TAG` / `STABLE_GIT_COMMIT` workspace
@@ -8,6 +8,21 @@ repositories:
 - `publish` — copies validated release archives from Bazel runfiles to
   `$HOME/Downloads` with a `-v<tag>` suffix and prints `sha256sum`-compatible
   output after verifying provenance and target freshness.
+- `bump_version` — bumps the highest local `vMAJOR.MINOR.PATCH` tag on branch
+  `dev` after requiring a clean worktree and every configured remote's `dev`
+  branch at local `HEAD`, creates an annotated tag, and pushes it to every
+  configured remote.
+
+  ```sh
+  bazel run //:bump_version -- patch|minor|major
+  ```
+
+  Under `bazel run` the working directory is resolved from
+  `BUILD_WORKSPACE_DIRECTORY`; standalone invocation uses the current
+  directory. The latest tag must be reachable from local `HEAD` or appear on
+  a `*/release/*` remote-tracking branch. Tags are pushed without force to
+  all configured remotes, and a push failure is reported while the local
+  annotated tag remains for recovery.
 
 Architecture modifiers in this repository are `amd64` and `arm64` (for example
 `--config=amd64`, `--config=arm64`, `//platforms:linux_amd64_musl`, and
@@ -45,14 +60,15 @@ Outputs:
 - `//:workspace_tools_amd64` → `workspace-tools-linux-amd64.tar.gz`
 - `//:workspace_tools_arm64` → `workspace-tools-linux-arm64.tar.gz`
 
-Each archive contains the two binaries flat at the archive root:
+Each archive contains the three binaries flat at the archive root:
 
 ```text
+bump_version                      # mode 0755, static musl ELF
 workspace_status                  # mode 0755, static musl ELF
 publish                           # mode 0755, static musl ELF
 ```
 
-Archives contain only the two binaries. No `bin/` directory, top-level wrapper
+Archives contain only the three binaries. No `bin/` directory, top-level wrapper
 directory, `BUILD.bazel`, `BUILD-INFO.txt`, shell launchers, `release.sh`, or
 `rules/publish.bzl` files are embedded; downstream consumers supply any Bazel
 repository metadata in their own module extensions and keep their local
