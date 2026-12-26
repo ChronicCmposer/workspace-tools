@@ -53,6 +53,7 @@ cc_binary(
     srcs = ["bump_version.c"],
     linkstatic = True,
     linkopts = ["-static"],
+    deps = ["//third_party/git:git_bridge"],
 )
 
 cc_binary(

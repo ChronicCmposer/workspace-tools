@@ -196,16 +196,34 @@ static int git_must(const char *repo, const char *const *args)
 	return 0;
 }
 
+static int run_bump_args(const char *repo, const char *const *args, char *out,
+			 size_t out_size, int *exit_code)
+{
+	char *argv[16];
+	int argc = 0;
+	int index;
+
+	setenv("BUILD_WORKSPACE_DIRECTORY", repo, 1);
+	argv[argc++] = bump_binary;
+	for (index = 0; args[index] && argc < 15; index++)
+		argv[argc++] = (char *)args[index];
+	argv[argc] = NULL;
+	return run_process(bump_binary, argv, out, out_size, exit_code);
+}
+
 static int run_bump(const char *repo, const char *level, char *out,
 		    size_t out_size, int *exit_code)
 {
-	char *argv[4];
+	const char *args[6];
+	int index = 0;
 
-	setenv("BUILD_WORKSPACE_DIRECTORY", repo, 1);
-	argv[0] = bump_binary;
-	argv[1] = (char *)level;
-	argv[2] = NULL;
-	return run_process(bump_binary, argv, out, out_size, exit_code);
+	args[index++] = "--branch";
+	args[index++] = "dev";
+	args[index++] = "--message-prefix";
+	args[index++] = "strimserver";
+	args[index++] = level;
+	args[index] = NULL;
+	return run_bump_args(repo, args, out, out_size, exit_code);
 }
 
 struct fixture {
@@ -226,11 +244,8 @@ static void fixture_cleanup(struct fixture *fixture)
 	memset(fixture, 0, sizeof(*fixture));
 }
 
-static int init_fixture(struct fixture *fixture)
+static int init_fixture_branch(struct fixture *fixture, const char *branch)
 {
-	static const char *const init_args[] = { "init", "-q", "-b", "dev", NULL };
-	static const char *const bare_args[] = { "init", "-q", "--bare", "-b",
-						 "dev", NULL };
 	static const char *const name_args[] = { "config", "user.name",
 						 "Bump Version Test", NULL };
 	static const char *const email_args[] = { "config", "user.email",
@@ -256,9 +271,20 @@ static int init_fixture(struct fixture *fixture)
 	CHECK(mkdir(fixture->repo, 0700) == 0, "mkdir repo failed");
 	CHECK(mkdir(fixture->origin, 0700) == 0, "mkdir origin failed");
 	CHECK(mkdir(fixture->github, 0700) == 0, "mkdir github failed");
-	CHECK(git_must(fixture->repo, init_args) == 0, "init repo failed");
-	CHECK(git_must(fixture->origin, bare_args) == 0, "init origin failed");
-	CHECK(git_must(fixture->github, bare_args) == 0, "init github failed");
+	args_buffer[0] = "init";
+	args_buffer[1] = "-q";
+	args_buffer[2] = "-b";
+	args_buffer[3] = (char *)branch;
+	args_buffer[4] = NULL;
+	CHECK(git_must(fixture->repo, args_buffer) == 0, "init repo failed");
+	args_buffer[0] = "init";
+	args_buffer[1] = "-q";
+	args_buffer[2] = "--bare";
+	args_buffer[3] = "-b";
+	args_buffer[4] = (char *)branch;
+	args_buffer[5] = NULL;
+	CHECK(git_must(fixture->origin, args_buffer) == 0, "init origin failed");
+	CHECK(git_must(fixture->github, args_buffer) == 0, "init github failed");
 	CHECK(git_must(fixture->repo, name_args) == 0, "set user.name failed");
 	CHECK(git_must(fixture->repo, email_args) == 0, "set user.email failed");
 	CHECK(join_path(file_path, sizeof(file_path), fixture->repo,
@@ -285,17 +311,17 @@ static int init_fixture(struct fixture *fixture)
 	args_buffer[0] = "push";
 	args_buffer[1] = "-q";
 	args_buffer[2] = "origin";
-	args_buffer[3] = "dev";
+	args_buffer[3] = (char *)branch;
 	args_buffer[4] = NULL;
 	CHECK(git_must(fixture->repo, args_buffer) == 0,
-	      "pushing dev to origin failed");
+	      "pushing branch to origin failed");
 	args_buffer[0] = "push";
 	args_buffer[1] = "-q";
 	args_buffer[2] = "github";
-	args_buffer[3] = "dev";
+	args_buffer[3] = (char *)branch;
 	args_buffer[4] = NULL;
 	CHECK(git_must(fixture->repo, args_buffer) == 0,
-	      "pushing dev to github failed");
+	      "pushing branch to github failed");
 
 	CHECK(git_must(fixture->repo, tag_args) == 0, "creating tag failed");
 	args_buffer[0] = "push";
@@ -313,6 +339,11 @@ static int init_fixture(struct fixture *fixture)
 	CHECK(git_must(fixture->repo, args_buffer) == 0,
 	      "pushing tag to github failed");
 	return 0;
+}
+
+static int init_fixture(struct fixture *fixture)
+{
+	return init_fixture_branch(fixture, "dev");
 }
 
 static int output_contains(const char *output, const char *needle)
@@ -409,6 +440,40 @@ static int test_usage(void)
 	return 0;
 }
 
+static int test_defaults(void)
+{
+	struct fixture fixture;
+	char output[TEST_OUTPUT_SIZE];
+	const char *args[] = { NULL };
+	static const char *const message_args[] = {
+		"cat-file", "-p", "refs/tags/v1.2.4", NULL
+	};
+	char message_output[TEST_OUTPUT_SIZE];
+	int exit_code = -1;
+
+	if (init_fixture_branch(&fixture, "main") != 0) {
+		fixture_cleanup(&fixture);
+		return -1;
+	}
+	CHECK(run_bump_args(fixture.repo, args, output, sizeof(output),
+			    &exit_code) == 0, "run bump failed");
+	CHECK(exit_code == 0, "default bump failed: %s", output);
+	CHECK(output_contains(output, "bumping v1.2.3 -> v1.2.4 (patch)"),
+	      "unexpected default bump output: %s", output);
+	CHECK(output_contains(output, "pushed v1.2.4 to origin"),
+	      "default origin push missing: %s", output);
+	CHECK(output_contains(output, "pushed v1.2.4 to github"),
+	      "default github push missing: %s", output);
+	CHECK(run_git_in(fixture.repo, message_args, message_output,
+			 sizeof(message_output), &exit_code) == 0 &&
+		      exit_code == 0,
+	      "reading default tag message failed: %s", message_output);
+	CHECK(output_contains(message_output, "Release v1.2.4"),
+	      "unexpected default tag message: %s", message_output);
+	fixture_cleanup(&fixture);
+	return 0;
+}
+
 static int test_happy_path_and_levels(void)
 {
 	struct fixture fixture;
@@ -467,6 +532,20 @@ static int test_happy_path_and_levels(void)
 	      "origin tag verification failed");
 	CHECK(verify_remote_tag(&fixture, fixture.github, "v1.2.4", head) == 0,
 	      "github tag verification failed");
+	{
+		static const char *const message_args[] = {
+			"cat-file", "-p", "refs/tags/v1.2.4", NULL
+		};
+		char message_output[TEST_OUTPUT_SIZE];
+
+		CHECK(run_git_in(fixture.repo, message_args, message_output,
+				 sizeof(message_output), &exit_code) == 0 &&
+			      exit_code == 0,
+		      "reading tag message failed: %s", message_output);
+		CHECK(output_contains(message_output,
+				      "strimserver v1.2.4"),
+		      "unexpected tag message: %s", message_output);
+	}
 
 	CHECK(run_bump(fixture.repo, "minor", output, sizeof(output),
 		       &exit_code) == 0, "run bump failed");
@@ -545,8 +624,8 @@ static int test_tag_not_on_dev_line(void)
 	CHECK(run_bump(fixture.repo, "patch", output, sizeof(output),
 		       &exit_code) == 0, "run bump failed");
 	CHECK(exit_code != 0, "tag off dev line unexpectedly succeeded");
-	CHECK(output_contains(output, "is not on the origin/dev or origin/release/* line"),
-	      "missing release-line error: %s", output);
+	CHECK(output_contains(output, "not reachable from HEAD"),
+	      "missing reachability error: %s", output);
 	fixture_cleanup(&fixture);
 	return 0;
 }
@@ -578,6 +657,58 @@ static int test_remote_divergence(void)
 	CHECK(output_contains(output, "branch 'dev' is at") &&
 	      output_contains(output, "local HEAD is"),
 	      "missing divergence error: %s", output);
+	fixture_cleanup(&fixture);
+	return 0;
+}
+
+static int test_partial_push_failure(void)
+{
+	struct fixture fixture;
+	char output[TEST_OUTPUT_SIZE];
+	char head[128];
+	int exit_code = -1;
+	const char *set_url_args[6];
+	static const char *const tag_type_args[] = {
+		"cat-file", "-t", "refs/tags/v1.2.4", NULL
+	};
+	char tag_type[TEST_OUTPUT_SIZE];
+
+	if (init_fixture(&fixture) != 0) {
+		fixture_cleanup(&fixture);
+		return -1;
+	}
+	if (get_head(fixture.repo, head, sizeof(head)) != 0) {
+		fixture_cleanup(&fixture);
+		return -1;
+	}
+	set_url_args[0] = "remote";
+	set_url_args[1] = "set-url";
+	set_url_args[2] = "--push";
+	set_url_args[3] = "github";
+	set_url_args[4] = fixture.root;
+	set_url_args[5] = NULL;
+	CHECK(git_must(fixture.repo, set_url_args) == 0,
+	      "setting bad github push URL failed");
+	CHECK(run_bump(fixture.repo, "patch", output, sizeof(output),
+		       &exit_code) == 0, "run bump failed");
+	CHECK(exit_code != 0, "partial push failure unexpectedly succeeded");
+	CHECK(output_contains(output, "failed to push to 1 remote(s)"),
+	      "missing partial failure report: %s", output);
+	CHECK(verify_remote_tag(&fixture, fixture.origin, "v1.2.4", head) == 0,
+	      "origin tag missing after github push failure");
+	CHECK(run_git_in(fixture.repo, tag_type_args, tag_type,
+			 sizeof(tag_type), &exit_code) == 0 &&
+		      exit_code == 0,
+	      "local tag missing after push failure: %s", tag_type);
+	{
+		size_t length = strlen(tag_type);
+
+		while (length > 0 && (tag_type[length - 1] == '\n' ||
+				      tag_type[length - 1] == '\r'))
+			tag_type[--length] = '\0';
+		CHECK(strcmp(tag_type, "tag") == 0,
+		      "local tag is not annotated: %s", tag_type);
+	}
 	fixture_cleanup(&fixture);
 	return 0;
 }
@@ -656,9 +787,6 @@ static int prepare_environment(void)
 	      "setenv GIT_TERMINAL_PROMPT failed");
 	CHECK(unsetenv("GIT_DIR") == 0 && unsetenv("GIT_WORK_TREE") == 0,
 	      "unsetenv GIT_DIR failed");
-	CHECK(setenv("BUMP_VERSION_GIT", git_binary, 1) == 0,
-	      "setenv BUMP_VERSION_GIT failed");
-
 	CHECK(join_path(bin_path, sizeof(bin_path), temp_root, "bin") == 0,
 	      "bin path too long");
 	CHECK(mkdir(bin_path, 0700) == 0, "mkdir bin failed");
@@ -700,6 +828,8 @@ int main(void)
 	}
 	if (test_usage() != 0)
 		failures++;
+	if (test_defaults() != 0)
+		failures++;
 	if (test_happy_path_and_levels() != 0)
 		failures++;
 	if (test_no_tags() != 0)
@@ -707,6 +837,8 @@ int main(void)
 	if (test_tag_not_on_dev_line() != 0)
 		failures++;
 	if (test_remote_divergence() != 0)
+		failures++;
+	if (test_partial_push_failure() != 0)
 		failures++;
 	cleanup_environment();
 	return failures == 0 ? 0 : 1;

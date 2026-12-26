@@ -76,6 +76,22 @@ int git_bridge_tags_at_head(struct git_bridge_repo *repo, const char *head_oid,
                             size_t error_size);
 void git_bridge_tags_free(struct git_bridge_tag_list *list);
 
+int git_bridge_list_tags(struct git_bridge_repo *repo,
+                         struct git_bridge_tag_list *out, char *error,
+                         size_t error_size);
+
+int git_bridge_tag_reachable_from_head(struct git_bridge_repo *repo,
+                                       const char *tag_name, int *reachable,
+                                       char *error, size_t error_size);
+
+int git_bridge_create_annotated_tag(struct git_bridge_repo *repo,
+                                    const char *tag_name, const char *message,
+                                    char *error, size_t error_size);
+
+int git_bridge_push_tag(struct git_bridge_repo *repo, const char *remote_name,
+                        const char *tag_name, char *error,
+                        size_t error_size);
+
 int git_bridge_worktree_status(struct git_bridge_repo *repo,
                                struct git_bridge_status *out, char *error,
                                size_t error_size);

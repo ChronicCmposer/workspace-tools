@@ -8,21 +8,27 @@ repositories:
 - `publish` — copies validated release archives from Bazel runfiles to
   `$HOME/Downloads` with a `-v<tag>` suffix and prints `sha256sum`-compatible
   output after verifying provenance and target freshness.
-- `bump_version` — bumps the highest local `vMAJOR.MINOR.PATCH` tag on branch
-  `dev` after requiring a clean worktree and every configured remote's `dev`
-  branch at local `HEAD`, creates an annotated tag, and pushes it to every
-  configured remote.
+- `bump_version` — generic, statically linked musl tool that bumps the highest
+  local `vMAJOR.MINOR.PATCH` tag after requiring a clean worktree, the selected
+  branch at `HEAD`, and every configured remote's copy of that branch at local
+  `HEAD`; it creates an annotated tag and pushes it to every configured remote
+  without force. Git repository access goes through the in-process
+  `third_party/git:git_bridge` library wrapper; no external `git` process or
+  `BUMP_VERSION_GIT` override is used.
 
   ```sh
-  bazel run //:bump_version -- patch|minor|major
+  bump_version [--branch <name>] [--message-prefix <text>] [major|minor|patch]
   ```
 
+  The level defaults to `patch`, `--branch` defaults to `main`, and
+  `--message-prefix` defaults to `Release`; the tag message is
+  `<message-prefix> vX.Y.Z`. Downstream repositories normally expose a thin
+  per-project wrapper that supplies their branch and message prefix.
   Under `bazel run` the working directory is resolved from
   `BUILD_WORKSPACE_DIRECTORY`; standalone invocation uses the current
-  directory. The latest tag must be reachable from local `HEAD` or appear on
-  a `*/release/*` remote-tracking branch. Tags are pushed without force to
-  all configured remotes, and a push failure is reported while the local
-  annotated tag remains for recovery.
+  directory. The latest `vMAJOR.MINOR.PATCH` tag must be reachable from local
+  `HEAD`. Tags are pushed without force to all configured remotes, and a push
+  failure is reported while the local annotated tag remains for recovery.
 
 Architecture modifiers in this repository are `amd64` and `arm64` (for example
 `--config=amd64`, `--config=arm64`, `//platforms:linux_amd64_musl`, and

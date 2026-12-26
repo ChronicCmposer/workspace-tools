@@ -3,15 +3,19 @@
 #include "git-compat-util.h"
 #include "abspath.h"
 #include "common-init.h"
+#include "commit-reach.h"
+#include "config.h"
 #include "environment.h"
 #include "hash.h"
 #include "hex.h"
+#include "ident.h"
 #include "object.h"
 #include "object-name.h"
 #include "odb.h"
 #include "pathspec.h"
 #include "read-cache.h"
 #include "refs.h"
+#include "refspec.h"
 #include "remote.h"
 #include "repo-settings.h"
 #include "repository.h"
@@ -40,6 +44,9 @@
 struct git_bridge_repo {
 	int active;
 };
+
+static void sanitize_reason(char *text);
+static int make_stderr_file(char *path, size_t path_size);
 
 static int runtime_initialized;
 static int repository_ready;
@@ -438,7 +445,7 @@ static void free_tag_scan(struct tag_scan *scan)
 	scan->capacity = 0;
 }
 
-static int collect_head_tag_cb(const struct reference *ref, void *cb_data)
+static int collect_tag_cb(const struct reference *ref, void *cb_data)
 {
 	struct tag_scan *scan = cb_data;
 	struct object_id peeled;
@@ -451,7 +458,7 @@ static int collect_head_tag_cb(const struct reference *ref, void *cb_data)
 
 	if (reference_get_peeled_oid(the_repository, ref, &peeled) < 0)
 		oidcpy(&peeled, ref->oid);
-	if (!oideq(&peeled, scan->head_oid))
+	if (scan->head_oid && !oideq(&peeled, scan->head_oid))
 		return 0;
 
 	if (strncmp(ref->name, BRIDGE_TAG_PREFIX,
@@ -515,7 +522,7 @@ int git_bridge_tags_at_head(struct git_bridge_repo *repo, const char *head_oid,
 		return -1;
 	}
 
-	iteration_result = refs_for_each_ref_ext(refs, collect_head_tag_cb,
+	iteration_result = refs_for_each_ref_ext(refs, collect_tag_cb,
 						 &scan, &opts);
 	if (iteration_result < 0) {
 		write_error(error, error_size, "failed to iterate tags");
@@ -526,6 +533,353 @@ int git_bridge_tags_at_head(struct git_bridge_repo *repo, const char *head_oid,
 	out->items = scan.items;
 	out->count = scan.count;
 	return 0;
+}
+
+int git_bridge_list_tags(struct git_bridge_repo *repo,
+			 struct git_bridge_tag_list *out, char *error,
+			 size_t error_size)
+{
+	struct refs_for_each_ref_options opts = {
+		.prefix = BRIDGE_TAG_PREFIX,
+		.flags = REFS_FOR_EACH_INCLUDE_BROKEN,
+	};
+	struct tag_scan scan;
+	struct ref_store *refs;
+	int iteration_result;
+
+	if (error && error_size > 0)
+		error[0] = '\0';
+	if (out)
+		memset(out, 0, sizeof(*out));
+
+	if (!repo_is_active(repo)) {
+		write_error(error, error_size, "repository is not open");
+		return -1;
+	}
+	if (!out) {
+		write_error(error, error_size, "invalid argument");
+		return -1;
+	}
+
+	memset(&scan, 0, sizeof(scan));
+	refs = get_main_ref_store(the_repository);
+	if (!refs) {
+		write_error(error, error_size,
+			    "cannot access reference store");
+		return -1;
+	}
+
+	iteration_result = refs_for_each_ref_ext(refs, collect_tag_cb,
+						 &scan, &opts);
+	if (iteration_result < 0) {
+		write_error(error, error_size, "failed to iterate tags");
+		free_tag_scan(&scan);
+		return -1;
+	}
+
+	out->items = scan.items;
+	out->count = scan.count;
+	return 0;
+}
+
+int git_bridge_tag_reachable_from_head(struct git_bridge_repo *repo,
+				       const char *tag_name, int *reachable,
+				       char *error, size_t error_size)
+{
+	struct ref_store *refs;
+	struct object_id head_oid;
+	struct object_id tag_oid;
+	struct commit *head_commit;
+	struct commit *tag_commit;
+	char tag_ref[PATH_MAX];
+	const char *resolved;
+	int result;
+
+	if (error && error_size > 0)
+		error[0] = '\0';
+	if (reachable)
+		*reachable = 0;
+
+	if (!repo_is_active(repo)) {
+		write_error(error, error_size, "repository is not open");
+		return -1;
+	}
+	if (!reachable || !tag_name || tag_name[0] == '\0') {
+		write_error(error, error_size, "invalid argument");
+		return -1;
+	}
+	if (snprintf(tag_ref, sizeof(tag_ref), "%s%s", BRIDGE_TAG_PREFIX,
+		     tag_name) >= (int)sizeof(tag_ref)) {
+		write_error(error, error_size, "tag name is too long");
+		return -1;
+	}
+
+	refs = get_main_ref_store(the_repository);
+	if (!refs) {
+		write_error(error, error_size,
+			    "cannot access reference store");
+		return -1;
+	}
+	resolved = refs_resolve_ref_unsafe(refs, "HEAD", RESOLVE_REF_READING,
+					   &head_oid, NULL);
+	if (!resolved) {
+		write_error(error, error_size,
+			    "cannot resolve HEAD to a commit");
+		return -1;
+	}
+	resolved = refs_resolve_ref_unsafe(refs, tag_ref, RESOLVE_REF_READING,
+					   &tag_oid, NULL);
+	if (!resolved) {
+		write_error(error, error_size, "tag '%s' does not exist",
+			    tag_name);
+		return -1;
+	}
+
+	head_commit = lookup_commit_reference_gently(the_repository, &head_oid,
+						     1);
+	tag_commit = lookup_commit_reference_gently(the_repository, &tag_oid, 1);
+	if (!head_commit) {
+		write_error(error, error_size, "HEAD is not a commit");
+		return -1;
+	}
+	if (!tag_commit) {
+		write_error(error, error_size, "tag '%s' does not point to a commit",
+			    tag_name);
+		return -1;
+	}
+
+	result = repo_in_merge_bases(the_repository, tag_commit, head_commit);
+	if (result < 0) {
+		write_error(error, error_size,
+			    "cannot check whether tag '%s' is reachable from HEAD",
+			    tag_name);
+		return -1;
+	}
+	*reachable = result;
+	return 0;
+}
+
+int git_bridge_create_annotated_tag(struct git_bridge_repo *repo,
+				    const char *tag_name, const char *message,
+				    char *error, size_t error_size)
+{
+	struct ref_store *refs;
+	struct object_id head_oid;
+	struct object_id tag_oid;
+	struct strbuf payload = STRBUF_INIT;
+	struct strbuf reflog_message = STRBUF_INIT;
+	char tag_ref[PATH_MAX];
+	const char *resolved;
+	const char *tagger;
+	int result = -1;
+
+	if (error && error_size > 0)
+		error[0] = '\0';
+
+	if (!repo_is_active(repo)) {
+		write_error(error, error_size, "repository is not open");
+		return -1;
+	}
+	if (!tag_name || tag_name[0] == '\0' || !message) {
+		write_error(error, error_size, "invalid argument");
+		return -1;
+	}
+	if (snprintf(tag_ref, sizeof(tag_ref), "%s%s", BRIDGE_TAG_PREFIX,
+		     tag_name) >= (int)sizeof(tag_ref)) {
+		write_error(error, error_size, "tag name is too long");
+		return -1;
+	}
+
+	refs = get_main_ref_store(the_repository);
+	if (!refs) {
+		write_error(error, error_size,
+			    "cannot access reference store");
+		return -1;
+	}
+	if (refs_ref_exists(refs, tag_ref)) {
+		write_error(error, error_size, "tag '%s' already exists",
+			    tag_name);
+		return -1;
+	}
+
+	resolved = refs_resolve_ref_unsafe(refs, "HEAD", RESOLVE_REF_READING,
+					   &head_oid, NULL);
+	if (!resolved) {
+		write_error(error, error_size,
+			    "cannot resolve HEAD to a commit");
+		return -1;
+	}
+
+	repo_config(the_repository, git_default_config, NULL);
+	tagger = git_committer_info(IDENT_STRICT);
+	strbuf_addf(&payload,
+		    "object %s\n"
+		    "type commit\n"
+		    "tag %s\n"
+		    "tagger %s\n\n"
+		    "%s\n",
+		    oid_to_hex(&head_oid), tag_name, tagger, message);
+	if (odb_write_object(the_repository->objects, payload.buf,
+			     payload.len, OBJ_TAG, &tag_oid) < 0) {
+		write_error(error, error_size, "cannot write tag object");
+		goto cleanup;
+	}
+	strbuf_addf(&reflog_message, "tag %s", tag_name);
+	if (refs_update_ref(refs, reflog_message.buf, tag_ref, &tag_oid, NULL,
+			    0, UPDATE_REFS_QUIET_ON_ERR) != 0) {
+		write_error(error, error_size, "cannot create tag '%s'",
+			    tag_name);
+		goto cleanup;
+	}
+	result = 0;
+
+cleanup:
+	strbuf_release(&reflog_message);
+	strbuf_release(&payload);
+	return result;
+}
+
+int git_bridge_push_tag(struct git_bridge_repo *repo, const char *remote_name,
+			const char *tag_name, char *error,
+			size_t error_size)
+{
+	struct remote *remote;
+	struct strvec *urls;
+	char refspec_text[PATH_MAX];
+	size_t index;
+	int result = -1;
+
+	if (error && error_size > 0)
+		error[0] = '\0';
+
+	if (!repo_is_active(repo)) {
+		write_error(error, error_size, "repository is not open");
+		return -1;
+	}
+	if (!remote_name || remote_name[0] == '\0' || !tag_name ||
+	    tag_name[0] == '\0') {
+		write_error(error, error_size, "invalid argument");
+		return -1;
+	}
+	if (snprintf(refspec_text, sizeof(refspec_text),
+		     "%s%s:%s%s", BRIDGE_TAG_PREFIX, tag_name,
+		     BRIDGE_TAG_PREFIX, tag_name) >=
+	    (int)sizeof(refspec_text)) {
+		write_error(error, error_size, "tag name is too long");
+		return -1;
+	}
+
+	remote = remote_get(remote_name);
+	if (!remote) {
+		write_error(error, error_size,
+			    "remote '%s' is not configured", remote_name);
+		return -1;
+	}
+	urls = push_url_of_remote(remote);
+	if (urls->nr == 0) {
+		write_error(error, error_size,
+			    "remote '%s' has no push URL", remote_name);
+		return -1;
+	}
+
+	for (index = 0; index < (size_t)urls->nr; index++) {
+		char stderr_path[PATH_MAX];
+		char detail[PATH_MAX];
+		int stderr_fd;
+		pid_t pid;
+		int status = 0;
+		ssize_t count;
+		int exit_status = -1;
+
+		stderr_fd = make_stderr_file(stderr_path, sizeof(stderr_path));
+		if (stderr_fd < 0) {
+			write_error(error, error_size,
+				    "cannot create diagnostics file: %s",
+				    strerror(errno));
+			return -1;
+		}
+		pid = fork();
+		if (pid < 0) {
+			close(stderr_fd);
+			write_error(error, error_size, "cannot fork: %s",
+				    strerror(errno));
+			return -1;
+		}
+		if (pid == 0) {
+			struct remote *child_remote;
+			struct transport *transport;
+			struct refspec refspec;
+			unsigned int reject_reasons = 0;
+			int devnull;
+			int push_result;
+			int disconnect_result;
+
+			if (stderr_fd != STDERR_FILENO) {
+				dup2(stderr_fd, STDERR_FILENO);
+				close(stderr_fd);
+			}
+			devnull = open("/dev/null", O_WRONLY);
+			if (devnull >= 0) {
+				dup2(devnull, STDOUT_FILENO);
+				close(devnull);
+			}
+			child_remote = remote_get(remote_name);
+			if (!child_remote) {
+				fprintf(stderr, "remote '%s' is not configured",
+					remote_name);
+				_exit(1);
+			}
+			transport = transport_get(child_remote,
+						  urls->v[index]);
+			if (!transport) {
+				fprintf(stderr,
+					"cannot create transport for remote '%s'",
+					remote_name);
+				_exit(1);
+			}
+			refspec_init_push(&refspec,
+					  the_repository->hash_algo);
+			refspec_append(&refspec, refspec_text);
+			push_result = transport_push(the_repository,
+						     transport, &refspec, 0,
+						     &reject_reasons);
+			disconnect_result = transport_disconnect(transport);
+			_exit(push_result != 0 || disconnect_result != 0 ?
+				      1 :
+				      0);
+		}
+		while (waitpid(pid, &status, 0) < 0) {
+			if (errno != EINTR) {
+				close(stderr_fd);
+				write_error(error, error_size,
+					    "cannot wait for child: %s",
+					    strerror(errno));
+				return -1;
+			}
+		}
+		if (WIFEXITED(status))
+			exit_status = WEXITSTATUS(status);
+		detail[0] = '\0';
+		if (lseek(stderr_fd, 0, SEEK_SET) >= 0) {
+			count = read(stderr_fd, detail, sizeof(detail) - 1);
+			if (count > 0) {
+				detail[count] = '\0';
+				sanitize_reason(detail);
+			}
+		}
+		close(stderr_fd);
+		if (exit_status != 0) {
+			if (detail[0] != '\0')
+				write_error(error, error_size, "%s", detail);
+			else
+				write_error(error, error_size,
+					    "failed to push tag '%s' to remote '%s'",
+					    tag_name, remote_name);
+			return -1;
+		}
+	}
+	result = 0;
+	return result;
 }
 
 void git_bridge_tags_free(struct git_bridge_tag_list *list)
